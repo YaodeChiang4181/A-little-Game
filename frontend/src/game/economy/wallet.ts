@@ -19,8 +19,11 @@ const WALLET_STORAGE_KEY = 'parity_wallet_v1';
 // 依照「一等4張、兩等4張、三等4張、四等3張」自動建立預設 15 張不重複標準卡組
 function buildDefault15Deck(): Record<number, string> {
   const allChars = getAllCharacters();
+  const starterChars = getAllCharacters().filter(
+    c => !c.isShopExclusive && c.price === undefined
+  );
   const byLevel = (lv: number) =>
-    allChars.filter(c => (c.base_level ?? c.level ?? 1) === lv);
+    starterChars.filter(c => (c.base_level ?? c.level ?? 1) === lv);
 
   const orderedChars = [
     ...byLevel(1).slice(0, 4), // 槽位 1~4：LV.1（4張）

@@ -3,6 +3,24 @@ import { createStandardDeck } from './registry/characters';
 import { drawRandomLaneConstraint } from './registry/laneConstraints';
 import { resolveRound, RoundHistoryEntry } from './engine';
 import { chooseAiDeploymentAndStance } from './aiAgent';
+import { getWallet } from './economy/wallet';
+import { getAllCharacters } from './registry/characters';
+
+export function buildPlayerBattleDeck(): Card[] {
+  const wallet = getWallet();
+  const allChars = getAllCharacters();
+  const deckIds = Object.values(wallet.activeDeck); // 取得 1~15 號槽位的角色 ID
+
+  return deckIds
+    .map(id => allChars.find(c => c.id === id))
+    .filter((c): c is Card => Boolean(c));
+}
+// 1. 建立敵方標準 15 張牌庫（排除商城限定角色）
+export function buildEnemyBattleDeck(): Card[] {
+  return getAllCharacters()
+    .filter(c => !c.isShopExclusive && c.price === undefined)
+    .slice(0, 15);
+}
 
 export const HAND_DRAW_SIZE = 3;
 export const DEPLOY_SIZE = 3;
@@ -40,8 +58,8 @@ export interface GameSession {
  * 雙方各自配置 15 張牌庫，每回合發 3 張牌（必全出）
  */
 export function initGameSession(playerHp: number = 3, enemyHp: number = 3): GameSession {
-  const fullPlayerDeck = createStandardDeck('player');
-  const fullEnemyDeck = createStandardDeck('enemy');
+  const fullPlayerDeck = buildPlayerBattleDeck();
+  const fullEnemyDeck = buildEnemyBattleDeck();
 
   const playerHand = fullPlayerDeck.slice(0, 3);
   const playerDeck = fullPlayerDeck.slice(3);
