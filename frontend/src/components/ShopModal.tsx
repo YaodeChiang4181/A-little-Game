@@ -270,7 +270,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           cursor: canAfford ? 'pointer' : 'not-allowed'
                         }}
                       >
-                        {canAfford ? `[ 招募 ${char.price} G ]` : `[ 金幣不足 (${char.price} G) ]`}
+                        {canAfford ? `[ 招募 ${price} G ]` : `[ 金幣不足 (${price} G) ]`}
                       </button>
                     )}
                   </div>
