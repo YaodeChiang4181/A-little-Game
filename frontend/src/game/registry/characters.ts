@@ -173,6 +173,7 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/Blue_Alien.gif' },
     themeColor: '#046697ff',
     lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
+    isShopExclusive: true,
     trait: {
       id: 'trapper_snare',
       name: '牽制泥沼',
