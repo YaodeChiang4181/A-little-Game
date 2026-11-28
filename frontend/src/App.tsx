@@ -1172,7 +1172,11 @@ export default function App() {
                 <button
                   className="btn"
                   style={{ background: '#00ffcc', color: '#000', fontWeight: 'bold' }}
-                  onClick={() => setShowTutorial(false)}
+                  onClick={() => {
+                    setShowTutorial(false);
+                    setTutorialStep(0);
+                    startNewGame(); // ← 換成主選單「戰術對決」實際呼叫的啟動函式
+                  }}
                 >
                   開始戰鬥
                 </button>
