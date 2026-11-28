@@ -172,8 +172,9 @@ export const STANDARD_CARDS: Card[] = [
     has_trait: true,
     avatar: { type: 'image', src: '/avatars/Blue_Alien.gif' },
     themeColor: '#046697ff',
-    lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
+    lore: '神秘的外星來客，在地球多待幾年後可以進行簡單溝通，才發現其實是個有趣的人',
     isShopExclusive: true,
+    price: 250,
     trait: {
       id: 'trapper_snare',
       name: '牽制泥沼',

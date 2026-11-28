@@ -30,27 +30,27 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   // 1. 取得所有你目前尚未解鎖的角色（請將 ALL_CHARACTERS 換成你上方 import 的全角色常數名稱）
   const shopCharacters = getShopCharacters().filter(
     char => !wallet.unlockedCharacterIds.includes(char.id)
-  );;
+  );
 
   // 依照角色等級計算預設價格（例如 LV.1 = 100G, LV.2 = 150G）
-  const getCharPrice = (char: Character) => char.price ?? ((char.level || char.base_level || 1) * 50 + 50);
-  const handlePurchase = (char: Character) => {
-    const price = getCharPrice(char);
-    soundManager.ensureContext();
+  const getCharPrice = (char: Character) =>
+    char.price ?? ((char.base_level ?? char.level ?? 1) * 250); const handlePurchase = (char: Character) => {
+      const price = getCharPrice(char);
+      soundManager.ensureContext();
 
-    if (wallet.gold < price) {
-      soundManager.playSfx('click');
-      return;
-    }
+      if (wallet.gold < price) {
+        soundManager.playSfx('click');
+        return;
+      }
 
-    const ok = unlockCharacter(char.id, price);
+      const ok = unlockCharacter(char.id, price);
 
-    if (ok) {
-      soundManager.playSfx('coin');
-      setSuccessNotice(`成功徵召【${char.name}】！已加入軍備庫，可立即配置出征。`);
-      setTimeout(() => setSuccessNotice(null), 4000);
-    }
-  };
+      if (ok) {
+        soundManager.playSfx('coin');
+        setSuccessNotice(`成功徵召【${char.name}】！已加入軍備庫，可立即配置出征。`);
+        setTimeout(() => setSuccessNotice(null), 4000);
+      }
+    };
 
   return (
     <div className="tutorial-overlay" style={{ zIndex: 1200 }} onClick={onClose}>
