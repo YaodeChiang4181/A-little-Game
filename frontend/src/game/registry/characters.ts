@@ -47,7 +47,7 @@ export const STANDARD_CARDS: Card[] = [
     level: 1,
     has_trait: true,
     avatar: { type: 'image', src: '/avatars/Pink_Alien.gif' },
-    themeColor: '#0284c7',
+    themeColor: '#ad06a2ff',
     lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
     trait: {
       id: 'trapper_snare',
@@ -163,6 +163,33 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/Light-weight solider.gif' },
     themeColor: '#38bdf8',
     lore: '步兵在經歷了幾場小戰役後，開始戴上自製的裝備。雖然看起來很簡陋，但他堅持有用'
+  },
+  {
+    id: 'Blue_Alien',
+    name: '外星探員',
+    base_level: 2,
+    level: 2,
+    has_trait: true,
+    avatar: { type: 'image', src: '/avatars/Blue_Alien.gif' },
+    themeColor: '#046697ff',
+    lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
+    trait: {
+      id: 'trapper_snare',
+      name: '牽制泥沼',
+      badge: '牽制',
+      trigger: 'ON_REVEAL',
+      description: '開牌時，對位之敵方卡牌有效戰力 -1（最低為 0）。',
+      execute: (ctx) => {
+        const oppCard = ctx.oppCards[ctx.laneIndex];
+        if (oppCard) {
+          return {
+            enemyEffectiveLevelModifier: -1,
+            popupText: '[ 牽制 SNARE ] 削弱正對面敵軍 -1！'
+          };
+        }
+        return null;
+      }
+    }
   },
 
   // -----------------------------------------------------------------------

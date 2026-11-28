@@ -57,6 +57,7 @@ export interface Card {
   level?: number;           // 等同於 base_level，便於部分通用組件存取
   price?: number;
   category?: 'classic' | 'shop' | 'custom';
+  isShopExclusive?: boolean;
 }
 
 // 中路戰場進場限制 (Lane Constraint)

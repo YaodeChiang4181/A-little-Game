@@ -58,10 +58,14 @@ function buildDefault15Deck(): Record<number, string> {
 
 // 預設經典 15 角色配置
 const DEFAULT_ACTIVE_DECK: Record<number, string> = buildDefault15Deck();
-
+function getStarterIds(): string[] {
+  return getAllCharacters()
+    .filter(c => !c.isShopExclusive && c.price === undefined)
+    .map(c => c.id);
+}
 const DEFAULT_WALLET_STATE: WalletState = {
   gold: 300, // 新進試煉者初始啟動金
-  unlockedCharacterIds: getAllCharacters().map(c => c.id),
+  unlockedCharacterIds: getStarterIds(),
   activeDeck: { ...DEFAULT_ACTIVE_DECK },
   customAvatars: {},
   history: [{ date: new Date().toISOString(), amount: 300, reason: '初始招募物資' }]
@@ -84,14 +88,13 @@ function notifyListeners(state: WalletState): void {
  * 讀取當前錢包與軍備庫狀態
  */
 export function getWallet(): WalletState {
-  const buildinIds = getAllCharacters().map(c => c.id);
-
+  const starterIds = getStarterIds();
   try {
     const raw = localStorage.getItem(WALLET_STORAGE_KEY);
     if (!raw) {
       const initialState = {
         ...DEFAULT_WALLET_STATE,
-        unlockedCharacterIds: buildinIds,
+        unlockedCharacterIds: starterIds,
         activeDeck: { ...DEFAULT_ACTIVE_DECK },
       };
       saveWallet(initialState);
@@ -104,14 +107,14 @@ export function getWallet(): WalletState {
     return {
       gold: typeof parsed.gold === 'number' ? parsed.gold : DEFAULT_WALLET_STATE.gold,
       unlockedCharacterIds: Array.isArray(parsed.unlockedCharacterIds)
-        ? Array.from(new Set([...parsed.unlockedCharacterIds, ...buildinIds]))
-        : [...buildinIds],
+        ? Array.from(new Set([...parsed.unlockedCharacterIds, ...starterIds]))
+        : [...starterIds],
       activeDeck: { ...DEFAULT_ACTIVE_DECK, ...(parsed.activeDeck || {}) }, customAvatars: parsed.customAvatars || {},
       history: Array.isArray(parsed.history) ? parsed.history : []
     };
   } catch (e) {
     console.error('Failed to load wallet state, falling back to default', e);
-    return { ...DEFAULT_WALLET_STATE, unlockedCharacterIds: buildinIds };
+    return { ...DEFAULT_WALLET_STATE, unlockedCharacterIds: starterIds };
   }
 }
 
