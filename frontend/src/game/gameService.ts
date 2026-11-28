@@ -4,22 +4,27 @@ import { drawRandomLaneConstraint } from './registry/laneConstraints';
 import { resolveRound, RoundHistoryEntry } from './engine';
 import { chooseAiDeploymentAndStance } from './aiAgent';
 import { getWallet } from './economy/wallet';
-import { getAllCharacters } from './registry/characters';
+import { getAllCharacters, shuffleDeck, cloneCard } from './registry/characters';
 
 export function buildPlayerBattleDeck(): Card[] {
   const wallet = getWallet();
   const allChars = getAllCharacters();
   const deckIds = Object.values(wallet.activeDeck); // 取得 1~15 號槽位的角色 ID
-
-  return deckIds
+  const rawDeck = deckIds
     .map(id => allChars.find(c => c.id === id))
     .filter((c): c is Card => Boolean(c));
+
+  const cloned = rawDeck.map((c, idx) => cloneCard(c, `player_${idx}`));
+  return shuffleDeck(cloned);
 }
 // 1. 建立敵方標準 15 張牌庫（排除商城限定角色）
 export function buildEnemyBattleDeck(): Card[] {
-  return getAllCharacters()
+  const rawDeck = getAllCharacters()
     .filter(c => !c.isShopExclusive && c.price === undefined)
     .slice(0, 15);
+
+  const cloned = rawDeck.map((c, idx) => cloneCard(c, `enemy_${idx}`));
+  return shuffleDeck(cloned);
 }
 
 export const HAND_DRAW_SIZE = 3;
