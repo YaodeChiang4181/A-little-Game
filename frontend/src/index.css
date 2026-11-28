@@ -451,14 +451,35 @@ body {
     cursor: pointer;
     font-weight: bold;
   }
+
+  .battle-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding-top: 8px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .battleground {
+    flex: 1 0 auto !important;
+    height: auto !important;
+    overflow-y: visible !important;
+    padding-top: 6px !important;
+  }
+
+  .lane-constraint-banner,
+  .terrain-banner {
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+    flex-shrink: 0 !important;
+  }
 }
 
 /* ================= 核心舞台與卡牌規格 ================= */
-.battle-layout {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-}
+
 
 @media (min-width: 900px) {
   .battle-layout {
