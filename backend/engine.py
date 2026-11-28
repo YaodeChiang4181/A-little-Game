@@ -14,7 +14,7 @@ LANE_MULTIPLIERS = (1, 2, 1)
 # The standard registry mirrors frontend/src/game/registry/characters.ts.
 CARD_CATALOG = [
     {"id": "scout_rogue", "name": "暗影盜賊", "level": 1, "trait": "flank"},
-    {"id": "trapper_hunter", "name": "游擊陷阱兵", "level": 1, "trait": "snare"},
+    {"id": "Pink_Alien", "name": "外星來客", "level": 1, "trait": "snare"},
     {"id": "infantry_a", "name": "先鋒步兵", "level": 1, "trait": None},
     {"id": "cyclops_a", "name": "獨眼衛兵", "level": 1, "trait": None},
     {"id": "knight_guardian", "name": "重裝鐵士", "level": 2, "trait": "wall"},

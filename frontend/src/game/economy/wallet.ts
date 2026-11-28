@@ -39,7 +39,7 @@ function buildDefault15Deck(): Record<number, string> {
 //  LV.1 槽位（例如 4 張）
 // 1: 'cyclops_a',  列陣步兵
 // 3: 'scout_rogue',    暗影盜賊
-// 4: 'trapper_hunter',    // 游擊陷阱兵
+// 4: 'Pink_Alien',    // 外星來客
 // 5: 'infantry_a', // 先鋒步兵
 // LV.2 槽位（例如 4 張）
 // 6: 'rapper_music_b', // 饒舌小子

@@ -41,14 +41,14 @@ export const STANDARD_CARDS: Card[] = [
     }
   },
   {
-    id: 'trapper_hunter',
-    name: '游擊陷阱兵',
+    id: 'Pink_Alien',
+    name: '外星來客',
     base_level: 1,
     level: 1,
     has_trait: true,
-    avatar: { type: 'unicode', src: 'hunter' },
+    avatar: { type: 'image', src: '/avatars/Pink_Alien.gif' },
     themeColor: '#0284c7',
-    lore: '於行軍路線設伏的伏擊手，戰敗或交鋒時能有效削弱對位敵軍',
+    lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
     trait: {
       id: 'trapper_snare',
       name: '牽制泥沼',
