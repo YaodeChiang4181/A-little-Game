@@ -86,7 +86,7 @@ export const TerrainBanner: React.FC<TerrainBannerProps> = ({
           color={themeColor}
           size={14}
         />
-        <span style={{ color: '#fff', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
+        <span style={{ color: '#fff', fontSize: 'clamp(9.5px, 2.5vw, 11px)', fontWeight: 'bold', letterSpacing: '0.5px' }}>
           {displayName}
         </span>
         <span
