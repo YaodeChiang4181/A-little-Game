@@ -288,6 +288,8 @@ body {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     z-index: 30;
     flex-shrink: 0;
+    top: auto;
+    position: relative;
   }
 
   .mobile-nav-row {
@@ -421,6 +423,10 @@ body {
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
     z-index: 25;
     flex-shrink: 0;
+    position: relative;
+    bottom: auto;
+    width: 100%;
+    margin-top: auto;
   }
 
   .mobile-hand-hint {
@@ -498,10 +504,11 @@ body {
     flex-direction: column !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    padding-top: 14px !important;
-    padding-bottom: 20px !important;
+    flex: 1 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 12px 8px 16px !important;
   }
 
   .main-stage>div {
