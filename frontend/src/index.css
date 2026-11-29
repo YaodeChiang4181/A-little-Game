@@ -640,6 +640,14 @@ body {
     height: auto;
     aspect-ratio: 62 / 86;
   }
+
+  .main-stage {
+    justify-content: flex-start !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-top: 8px !important;
+    padding-bottom: 16px !important;
+  }
 }
 
 .main-stage {
@@ -648,7 +656,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start !important;
+  justify-content: center !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   padding-top: 8px !important;
