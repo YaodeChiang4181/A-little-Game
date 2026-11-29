@@ -455,19 +455,17 @@ body {
   .battle-layout {
     display: flex !important;
     flex-direction: column !important;
-    flex: 1 1 auto !important;
     height: auto !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
     padding-top: 8px !important;
-    padding-bottom: 12px !important;
+    padding-bottom: 24px !important;
   }
 
-  .battleground {
-    flex: 1 0 auto !important;
+  .battle-layout .battleground {
+    justify-content: flex-start !important;
+    overflow: visible !important;
     height: auto !important;
-    overflow-y: visible !important;
-    padding-top: 6px !important;
   }
 
   .lane-constraint-banner {
@@ -493,6 +491,24 @@ body {
     white-space: normal !important;
     word-break: keep-all;
     text-align: center;
+  }
+
+  .main-stage {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-top: 14px !important;
+    padding-bottom: 20px !important;
+  }
+
+  .main-stage>div {
+    margin-top: 0 !important;
+    margin-bottom: auto !important;
+    justify-content: flex-start !important;
+    flex-shrink: 0 !important;
   }
 }
 
