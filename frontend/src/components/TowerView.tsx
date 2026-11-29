@@ -331,7 +331,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
     <div className="game-wrapper">
       {/* ============ 1. 每層開戰簡報畫面 (Briefing) ============ */}
       {state.status === 'briefing' && (
-        <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
+        <div style={{ width: '100%', minHeight: '100dvh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div
             className="tutorial-box"
             style={{
@@ -397,7 +397,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
 
       {/* ============ 2. 營地休息畫面 (Campfire) ============ */}
       {state.status === 'campfire' && (
-        <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
+        <div style={{ width: '100%', minHeight: '100dvh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
           <div className="tutorial-box" style={{ width: '92%', maxWidth: '520px', textAlign: 'center', border: '3px solid #ffcc00' }}>
             <div style={{ color: '#ffcc00', fontSize: '12px', letterSpacing: '1px', marginBottom: '6px' }}>
               REST SITE

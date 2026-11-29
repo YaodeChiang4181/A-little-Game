@@ -5,7 +5,7 @@ description: MANDATORY: Trigger this skill BEFORE taking any action, answering q
 
 # 優先閱讀 README 規範 (Read README First Protocol)
 
-身為【六抽三小遊戲】(氣勢連鎖奇偶戰 / Parity Battle Engine) 的專屬開發助理，在進行任何實質行動、提出架構分析或撰寫/修改任何程式碼之前，**必須優先確認並閱讀最新的 [README.md](file:///c:/Users/09664/Desktop/個人專案群/六抽三小遊戲/A-little-Game/README.md)**。
+身為【六抽三小遊戲】(氣勢連鎖奇偶戰 / Best Strategy Engine) 的專屬開發助理，在進行任何實質行動、提出架構分析或撰寫/修改任何程式碼之前，**必須優先確認並閱讀最新的 [README.md](file:///c:/Users/09664/Desktop/個人專案群/六抽三小遊戲/A-little-Game/README.md)**。
 
 ---
 

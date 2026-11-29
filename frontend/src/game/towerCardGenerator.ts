@@ -132,7 +132,7 @@ export function generateTowerScorecard(state: TowerRunState): Promise<string> {
     ctx.fillStyle = '#475569';
     ctx.font = '10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('* 氣勢連鎖奇偶戰 · PARITY BATTLE ENGINE *', canvas.width / 2, 550);
+    ctx.fillText('* 氣勢連鎖奇偶戰 · Best Strategy ENGINE *', canvas.width / 2, 550);
     ctx.fillText('純前端開源架構 · 點擊複製或保存戰報海報', canvas.width / 2, 568);
 
     resolve(canvas.toDataURL('image/png'));
