@@ -161,7 +161,7 @@ export const STANDARD_CARDS: Card[] = [
     level: 2,
     has_trait: false,
     avatar: { type: 'image', src: '/avatars/Light-weight solider.gif' },
-    themeColor: '#38bdf8',
+    themeColor: '#c0720dff',
     lore: '步兵在經歷了幾場小戰役後，開始戴上自製的裝備。雖然看起來很簡陋，但他堅持有用'
   },
   {
