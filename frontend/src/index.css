@@ -630,7 +630,11 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-top: 8px !important;
+  padding-bottom: 16px !important;
   width: 100%;
   position: relative;
   overflow: hidden;
