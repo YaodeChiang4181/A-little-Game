@@ -975,370 +975,369 @@ export default function App() {
               )}
             </div>
           </main>
-          <div className="mobile-bottom-tray mobile-only">
-            <div className="mobile-hand-hint">
-              {isDeployReady ? '[ 戰備完畢 ] 點擊槽位可撤回更換' : `[ 佈署階段 ] 選擇 3 位棋子進戰場 (${deployedCount}/3)`}
-            </div>
-
-            <div
-              className="mobile-hand-container"
-              style={{
-                opacity: isResolving ? 0.5 : 1,
-                pointerEvents: isResolving ? 'none' : 'auto'
-              }}
-            >
-              {hand.map((card, i) => (
-                <div key={card.id + i} onClick={() => handleHandCardClick(card, i)}>
-                  <CardView
-                    character={card}
-                    color="white"
-                    isUnselectedHand={isDeployReady}
-                    isLiftingOff={liftingHandIndex === i}
-                  />
-                </div>
-              ))}
-              {hand.length === 0 && (
-                <div style={{ color: '#64748b', fontSize: '12px', display: 'flex', alignItems: 'center' }}>
-                  手牌已全數佈署
-                </div>
-              )}
-            </div>
-
-            <button
-              className={`mobile-deploy-btn ${isDeployReady && !isResolving ? 'btn engage' : 'btn'}`}
-              onClick={submitDeployment}
-              disabled={!isDeployReady || isResolving}
-            >
-              {isResolving ? '決鬥交鋒中...' : isDeployReady ? '出征決鬥！' : `佈署兵力 (${deployedCount}/3)`}
-            </button>
+          <div className="mobile-hand-hint">
+            {isDeployReady ? '[ 戰備完畢 ] 點擊槽位可撤回更換' : `[ 佈署階段 ] 選擇 3 位棋子進戰場 (${deployedCount}/3)`}
           </div>
+
+          <div
+            className="mobile-hand-container"
+            style={{
+              opacity: isResolving ? 0.5 : 1,
+              pointerEvents: isResolving ? 'none' : 'auto'
+            }}
+          >
+            {hand.map((card, i) => (
+              <div key={card.id + i} onClick={() => handleHandCardClick(card, i)}>
+                <CardView
+                  character={card}
+                  color="white"
+                  isUnselectedHand={isDeployReady}
+                  isLiftingOff={liftingHandIndex === i}
+                />
+              </div>
+            ))}
+            {hand.length === 0 && (
+              <div style={{ color: '#64748b', fontSize: '12px', display: 'flex', alignItems: 'center' }}>
+                手牌已全數佈署
+              </div>
+            )}
+          </div>
+
+          <button
+            className={`mobile-deploy-btn ${isDeployReady && !isResolving ? 'btn engage' : 'btn'}`}
+            onClick={submitDeployment}
+            disabled={!isDeployReady || isResolving}
+          >
+            {isResolving ? '決鬥交鋒中...' : isDeployReady ? '出征決鬥！' : `佈署兵力 (${deployedCount}/3)`}
+          </button>
+        </div>
 
           {/* 右側面板：對手 HUD 與戰備狀態 */}
-          <aside className="sidebar enemy-sidebar">
-            <div className="hud enemy-hud">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#ff4747', letterSpacing: '0.5px' }}>
-                  [ 敵軍斥候隊 ]
-                </span>
-                <span style={{ fontSize: '11px', color: '#94a3b8', fontFamily: 'monospace' }}>
-                  待抽牌: {session?.enemyDeck.length || 0}張
-                </span>
-              </div>
+      <aside className="sidebar enemy-sidebar">
+        <div className="hud enemy-hud">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#ff4747', letterSpacing: '0.5px' }}>
+              [ 敵軍斥候隊 ]
+            </span>
+            <span style={{ fontSize: '11px', color: '#94a3b8', fontFamily: 'monospace' }}>
+              待抽牌: {session?.enemyDeck.length || 0}張
+            </span>
+          </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8' }}>生命:</span>
-                <div className="hp-bar">{renderHearts(displayEnemyHp, 16)}</div>
-              </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <span style={{ fontSize: '11px', color: '#94a3b8' }}>生命:</span>
+            <div className="hp-bar">{renderHearts(displayEnemyHp, 16)}</div>
+          </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8' }}>攻勢威力:</span>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    fontWeight: 'bold',
-                    padding: '2px 6px',
-                    background: displayEnemyAtk > 1 ? '#854d0e' : '#1e293b',
-                    color: displayEnemyAtk > 1 ? '#fef08a' : '#94a3b8',
-                    border: `1px solid ${displayEnemyAtk > 1 ? '#eab308' : '#334155'}`
-                  }}
-                >
-                  [ ⚔ {displayEnemyAtk.toString().padStart(2, '0')} {displayEnemyAtk > 1 ? '蓄力中' : ''} ]
-                </span>
-              </div>
-            </div>
-
-            {/* 敵方姿態展示 */}
-            <div
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '11px', color: '#94a3b8' }}>攻勢威力:</span>
+            <span
               style={{
-                background: '#090d16',
-                border: '2px solid #334155',
-                padding: '8px',
-                marginBottom: '10px'
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                fontWeight: 'bold',
+                padding: '2px 6px',
+                background: displayEnemyAtk > 1 ? '#854d0e' : '#1e293b',
+                color: displayEnemyAtk > 1 ? '#fef08a' : '#94a3b8',
+                border: `1px solid ${displayEnemyAtk > 1 ? '#eab308' : '#334155'}`
               }}
             >
-              <div style={{ fontSize: '11px', color: '#cbd5e1', fontWeight: 'bold', marginBottom: '6px' }}>
-                [ 敵方戰術姿態 ]
-              </div>
-              <div
-                style={{
-                  padding: '8px',
-                  background: '#18181b',
-                  border: '1px solid #27272a',
-                  textAlign: 'center',
-                  fontFamily: 'monospace',
-                  fontSize: '12px'
-                }}
-              >
-                {enemyRevealedStance ? (
-                  <span style={{ color: enemyRevealedStance === 'ODD' ? '#fbbf24' : '#f87171', fontWeight: 'bold' }}>
-                    [ {enemyRevealedStance === 'ODD' ? '蓄力攻擊' : 'EVEN · 鋒刃突擊'} ]
-                  </span>
-                ) : (
-                  <span style={{ color: '#64748b' }}>[ ？？？ · 隱蔽宣告 ]</span>
-                )}
-              </div>
-            </div>
-
-            {/* 敵方手牌 (背面展示) */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
-                敵方當前手牌 (3 張):
-              </div>
-              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="card black-piece"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '16px',
-                      color: '#64748b'
-                    }}
-                  >
-                    ?
-                  </div>
-                ))}
-              </div>
-            </div>
-          </aside>
+              [ ⚔ {displayEnemyAtk.toString().padStart(2, '0')} {displayEnemyAtk > 1 ? '蓄力中' : ''} ]
+            </span>
+          </div>
         </div>
-      )
-      }
 
-      {/* ========================================================================= */}
-      {/* 3. 對局結算彈窗 (Game Over Modal)                                         */}
-      {/* ========================================================================= */}
-      {
-        gameState === 'game_over' && (
-          <div className="tutorial-overlay" style={{ zIndex: 1200 }}>
-            <div
-              className="tutorial-box"
-              style={{
-                width: '90%',
-                maxWidth: '480px',
-                textAlign: 'center',
-                border: `3px solid ${winner === 'player' ? '#fbbf24' : winner === 'draw' ? '#94a3b8' : '#ef4444'}`
-              }}
-            >
-              <h2
+        {/* 敵方姿態展示 */}
+        <div
+          style={{
+            background: '#090d16',
+            border: '2px solid #334155',
+            padding: '8px',
+            marginBottom: '10px'
+          }}
+        >
+          <div style={{ fontSize: '11px', color: '#cbd5e1', fontWeight: 'bold', marginBottom: '6px' }}>
+            [ 敵方戰術姿態 ]
+          </div>
+          <div
+            style={{
+              padding: '8px',
+              background: '#18181b',
+              border: '1px solid #27272a',
+              textAlign: 'center',
+              fontFamily: 'monospace',
+              fontSize: '12px'
+            }}
+          >
+            {enemyRevealedStance ? (
+              <span style={{ color: enemyRevealedStance === 'ODD' ? '#fbbf24' : '#f87171', fontWeight: 'bold' }}>
+                [ {enemyRevealedStance === 'ODD' ? '蓄力攻擊' : 'EVEN · 鋒刃突擊'} ]
+              </span>
+            ) : (
+              <span style={{ color: '#64748b' }}>[ ？？？ · 隱蔽宣告 ]</span>
+            )}
+          </div>
+        </div>
+
+        {/* 敵方手牌 (背面展示) */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
+            敵方當前手牌 (3 張):
+          </div>
+          <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="card black-piece"
                 style={{
-                  fontSize: '22px',
-                  color: winner === 'player' ? '#fbbf24' : winner === 'draw' ? '#94a3b8' : '#ef4444',
-                  margin: '0 0 10px 0',
-                  letterSpacing: '1px'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '16px',
+                  color: '#64748b'
                 }}
               >
-                {winner === 'player' ? '[ 大捷 · 榮耀凱旋 ]' : winner === 'draw' ? '[ 勢均力敵 · 平局 ]' : '[ 惜敗 · 陣線瓦解 ]'}
-              </h2>
-
-              <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: '1.6', marginBottom: '16px' }}>
-                {pendingResult?.winReasonText || (winner === 'player' ? '成功擊潰敵軍大營！' : '部隊防線力竭失守。')}
+                ?
               </div>
-
-              {/* 軍餉獎勵 */}
-              {earnedGold && (
-                <div
-                  style={{
-                    background: 'rgba(251, 191, 36, 0.1)',
-                    border: '1px solid #fbbf24',
-                    padding: '8px',
-                    marginBottom: '16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <PixelCoinIcon size={16} />
-                  <span style={{ color: '#fbbf24', fontSize: '13px', fontWeight: 'bold' }}>
-                    獲取軍餉: +{earnedGold.amount} G ({earnedGold.reason})
-                  </span>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  className="btn"
-                  style={{ flex: 1, padding: '10px', fontSize: '13px', background: '#0f766e' }}
-                  onClick={startNewGame}
-                >
-                  [ 再戰一局 ]
-                </button>
-                <button
-                  className="btn"
-                  style={{ flex: 1, padding: '10px', fontSize: '13px', background: '#334155' }}
-                  onClick={() => setGameState('idle')}
-                >
-                  [ 返回大廳 ]
-                </button>
-              </div>
-            </div>
+            ))}
           </div>
-        )
-      }
+        </div>
+      </aside>
+    </div>
+  )
+}
 
-      {/* ========================================================================= */}
-      {/* 4. 戰術指南彈窗 (Tutorial Modal)                                          */}
-      {/* ========================================================================= */}
-      {
-        showTutorial && (
-          <div className="tutorial-overlay" style={{ zIndex: 1200 }} onClick={() => setShowTutorial(false)}>
-            <div className="tutorial-box" onClick={e => e.stopPropagation()}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h2 style={{ color: '#ffcc00', margin: 0, fontSize: '16px' }}>{TUTORIAL_PAGES[tutorialStep].title}</h2>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>{tutorialStep + 1} / {TUTORIAL_PAGES.length}</span>
-              </div>
-              <div style={{ minHeight: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '15px 0' }}>
-                {TUTORIAL_PAGES[tutorialStep].graphic}
-              </div>
-              <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: '1.6', whiteSpace: 'pre-line', marginBottom: '20px' }}>
-                {TUTORIAL_PAGES[tutorialStep].text}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <button
-                  className="btn"
-                  disabled={tutorialStep === 0}
-                  onClick={() => setTutorialStep(prev => prev - 1)}
-                  style={{ opacity: tutorialStep === 0 ? 0.3 : 1 }}
-                >
-                  上一步
-                </button>
-                {tutorialStep < TUTORIAL_PAGES.length - 1 ? (
-                  <button className="btn" onClick={() => setTutorialStep(prev => prev + 1)}>
-                    下一步
-                  </button>
-                ) : (
-                  <button
-                    className="btn"
-                    style={{ background: '#00ffcc', color: '#000', fontWeight: 'bold' }}
-                    onClick={() => {
-                      setShowTutorial(false);
-                      setTutorialStep(0);
-                      startNewGame(); // ← 換成主選單「戰術對決」實際呼叫的啟動函式
-                    }}
-                  >
-                    開始戰鬥
-                  </button>
-                )}
-              </div>
-            </div>
+{/* ========================================================================= */ }
+{/* 3. 對局結算彈窗 (Game Over Modal)                                         */ }
+{/* ========================================================================= */ }
+{
+  gameState === 'game_over' && (
+    <div className="tutorial-overlay" style={{ zIndex: 1200 }}>
+      <div
+        className="tutorial-box"
+        style={{
+          width: '90%',
+          maxWidth: '480px',
+          textAlign: 'center',
+          border: `3px solid ${winner === 'player' ? '#fbbf24' : winner === 'draw' ? '#94a3b8' : '#ef4444'}`
+        }}
+      >
+        <h2
+          style={{
+            fontSize: '22px',
+            color: winner === 'player' ? '#fbbf24' : winner === 'draw' ? '#94a3b8' : '#ef4444',
+            margin: '0 0 10px 0',
+            letterSpacing: '1px'
+          }}
+        >
+          {winner === 'player' ? '[ 大捷 · 榮耀凱旋 ]' : winner === 'draw' ? '[ 勢均力敵 · 平局 ]' : '[ 惜敗 · 陣線瓦解 ]'}
+        </h2>
+
+        <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: '1.6', marginBottom: '16px' }}>
+          {pendingResult?.winReasonText || (winner === 'player' ? '成功擊潰敵軍大營！' : '部隊防線力竭失守。')}
+        </div>
+
+        {/* 軍餉獎勵 */}
+        {earnedGold && (
+          <div
+            style={{
+              background: 'rgba(251, 191, 36, 0.1)',
+              border: '1px solid #fbbf24',
+              padding: '8px',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px'
+            }}
+          >
+            <PixelCoinIcon size={16} />
+            <span style={{ color: '#fbbf24', fontSize: '13px', fontWeight: 'bold' }}>
+              獲取軍餉: +{earnedGold.amount} G ({earnedGold.reason})
+            </span>
           </div>
-        )
-      }
+        )}
 
-      {/* ========================================================================= */}
-      {/* 5. 局內暫停與選單彈窗 (Menu Modal)                                        */}
-      {/* ========================================================================= */}
-      {
-        showMenu && (
-          <div className="tutorial-overlay" style={{ zIndex: 1200 }} onClick={() => setShowMenu(false)}>
-            <div className="tutorial-box" style={{ maxWidth: '340px' }} onClick={e => e.stopPropagation()}>
-              <h2 style={{ color: '#ffcc00', margin: '0 0 16px 0', fontSize: '16px', textAlign: 'center' }}>
-                [ 戰況選單 MENU ]
-              </h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <button
-                  className="btn"
-                  style={{ padding: '10px', fontSize: '13px' }}
-                  onClick={() => {
-                    soundManager.playSfx('click');
-                    setShowMenu(false);
-                    setShowSettings(true);
-                  }}
-                >
-                  [ 系統與音訊設定 ]
-                </button>
-                <button
-                  className="btn"
-                  style={{ padding: '10px', fontSize: '13px' }}
-                  onClick={() => {
-                    soundManager.playSfx('click');
-                    setShowMenu(false);
-                    setShowCompendium(true);
-                  }}
-                >
-                  [ 戰術百科圖鑑 ]
-                </button>
-                <button
-                  className="btn"
-                  style={{ padding: '10px', fontSize: '13px', background: '#991b1b' }}
-                  onClick={() => {
-                    soundManager.playSfx('click');
-                    setShowMenu(false);
-                    setGameState('idle');
-                  }}
-                >
-                  [ 撤出戰場 ]
-                </button>
-                <button
-                  className="btn"
-                  style={{ padding: '8px', fontSize: '12px', background: '#334155' }}
-                  onClick={() => setShowMenu(false)}
-                >
-                  [ 繼續戰鬥 ]
-                </button>
-              </div>
-            </div>
-          </div>
-        )
-      }
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button
+            className="btn"
+            style={{ flex: 1, padding: '10px', fontSize: '13px', background: '#0f766e' }}
+            onClick={startNewGame}
+          >
+            [ 再戰一局 ]
+          </button>
+          <button
+            className="btn"
+            style={{ flex: 1, padding: '10px', fontSize: '13px', background: '#334155' }}
+            onClick={() => setGameState('idle')}
+          >
+            [ 返回大廳 ]
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
-      {/* ========================================================================= */}
-      {/* 6. 其他模態彈窗 (圖鑑、設定、商城、軍備、雲端大廳)                           */}
-      {/* ========================================================================= */}
-      {showCompendium && <CompendiumModal onClose={() => setShowCompendium(false)} />}
-      {
-        showSettings && (
-          <SettingsModal
-            onClose={() => setShowSettings(false)}
-            onOpenShop={() => setShowShop(true)}
-            onOpenDeckBuilder={() => {
-              setAllowCustomUpload(true);
-              setShowDeckBuilder(true);
+{/* ========================================================================= */ }
+{/* 4. 戰術指南彈窗 (Tutorial Modal)                                          */ }
+{/* ========================================================================= */ }
+{
+  showTutorial && (
+    <div className="tutorial-overlay" style={{ zIndex: 1200 }} onClick={() => setShowTutorial(false)}>
+      <div className="tutorial-box" onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+          <h2 style={{ color: '#ffcc00', margin: 0, fontSize: '16px' }}>{TUTORIAL_PAGES[tutorialStep].title}</h2>
+          <span style={{ fontSize: '12px', color: '#64748b' }}>{tutorialStep + 1} / {TUTORIAL_PAGES.length}</span>
+        </div>
+        <div style={{ minHeight: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '15px 0' }}>
+          {TUTORIAL_PAGES[tutorialStep].graphic}
+        </div>
+        <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: '1.6', whiteSpace: 'pre-line', marginBottom: '20px' }}>
+          {TUTORIAL_PAGES[tutorialStep].text}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <button
+            className="btn"
+            disabled={tutorialStep === 0}
+            onClick={() => setTutorialStep(prev => prev - 1)}
+            style={{ opacity: tutorialStep === 0 ? 0.3 : 1 }}
+          >
+            上一步
+          </button>
+          {tutorialStep < TUTORIAL_PAGES.length - 1 ? (
+            <button className="btn" onClick={() => setTutorialStep(prev => prev + 1)}>
+              下一步
+            </button>
+          ) : (
+            <button
+              className="btn"
+              style={{ background: '#00ffcc', color: '#000', fontWeight: 'bold' }}
+              onClick={() => {
+                setShowTutorial(false);
+                setTutorialStep(0);
+                startNewGame(); // ← 換成主選單「戰術對決」實際呼叫的啟動函式
+              }}
+            >
+              開始戰鬥
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ========================================================================= */ }
+{/* 5. 局內暫停與選單彈窗 (Menu Modal)                                        */ }
+{/* ========================================================================= */ }
+{
+  showMenu && (
+    <div className="tutorial-overlay" style={{ zIndex: 1200 }} onClick={() => setShowMenu(false)}>
+      <div className="tutorial-box" style={{ maxWidth: '340px' }} onClick={e => e.stopPropagation()}>
+        <h2 style={{ color: '#ffcc00', margin: '0 0 16px 0', fontSize: '16px', textAlign: 'center' }}>
+          [ 戰況選單 MENU ]
+        </h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <button
+            className="btn"
+            style={{ padding: '10px', fontSize: '13px' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMenu(false);
+              setShowSettings(true);
             }}
-          />
-        )
-      }
-      {
-        showShop && (
-          <ShopModal
-            onClose={() => setShowShop(false)}
-            onOpenDeckBuilder={() => setShowDeckBuilder(true)}
-          />
-        )
-      } {
-        showDeckBuilder && (
-          <DeckBuilderModal
-            onClose={() => {
-              setShowDeckBuilder(false);
-              setAllowCustomUpload(false);
+          >
+            [ 系統與音訊設定 ]
+          </button>
+          <button
+            className="btn"
+            style={{ padding: '10px', fontSize: '13px' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMenu(false);
+              setShowCompendium(true);
             }}
-            allowCustomUpload={allowCustomUpload}
-            onOpenShop={() => setShowShop(true)}
-          />
-        )
-      }
-      {
-        showOnlineLobby && (
-          <OnlineLobbyModal
-            isOpen={showOnlineLobby}
-            initialRoomCode={urlRoomCode}
-            onClose={() => {
-              setShowOnlineLobby(false);
-              setUrlRoomCode('');
+          >
+            [ 戰術百科圖鑑 ]
+          </button>
+          <button
+            className="btn"
+            style={{ padding: '10px', fontSize: '13px', background: '#991b1b' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMenu(false);
+              setGameState('idle');
             }}
-            onStartMatch={(roomCode, isHost) => {
-              setOnlineRoomCode(roomCode);
-              setIsOnlineHost(isHost);
-              setShowOnlineLobby(false);
-              setGameState('online_match');
-            }}
-          />
-        )
-      }
+          >
+            [ 撤出戰場 ]
+          </button>
+          <button
+            className="btn"
+            style={{ padding: '8px', fontSize: '12px', background: '#334155' }}
+            onClick={() => setShowMenu(false)}
+          >
+            [ 繼續戰鬥 ]
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ========================================================================= */ }
+{/* 6. 其他模態彈窗 (圖鑑、設定、商城、軍備、雲端大廳)                           */ }
+{/* ========================================================================= */ }
+{ showCompendium && <CompendiumModal onClose={() => setShowCompendium(false)} /> }
+{
+  showSettings && (
+    <SettingsModal
+      onClose={() => setShowSettings(false)}
+      onOpenShop={() => setShowShop(true)}
+      onOpenDeckBuilder={() => {
+        setAllowCustomUpload(true);
+        setShowDeckBuilder(true);
+      }}
+    />
+  )
+}
+{
+  showShop && (
+    <ShopModal
+      onClose={() => setShowShop(false)}
+      onOpenDeckBuilder={() => setShowDeckBuilder(true)}
+    />
+  )
+} {
+  showDeckBuilder && (
+    <DeckBuilderModal
+      onClose={() => {
+        setShowDeckBuilder(false);
+        setAllowCustomUpload(false);
+      }}
+      allowCustomUpload={allowCustomUpload}
+      onOpenShop={() => setShowShop(true)}
+    />
+  )
+}
+{
+  showOnlineLobby && (
+    <OnlineLobbyModal
+      isOpen={showOnlineLobby}
+      initialRoomCode={urlRoomCode}
+      onClose={() => {
+        setShowOnlineLobby(false);
+        setUrlRoomCode('');
+      }}
+      onStartMatch={(roomCode, isHost) => {
+        setOnlineRoomCode(roomCode);
+        setIsOnlineHost(isHost);
+        setShowOnlineLobby(false);
+        setGameState('online_match');
+      }}
+    />
+  )
+}
     </div >
   );
 }
