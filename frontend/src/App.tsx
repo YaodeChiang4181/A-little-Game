@@ -475,7 +475,7 @@ export default function App() {
 
   // 16x16 點陣像素心之容器
   const renderHearts = (hp: number, max: number = 5, size: number = 16) => {
-    if (max > 5 || hp > 5) {
+    if (max > 4 || hp > 4) {
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
           <PixelHeart filled={hp > 0} size={size} />

@@ -1547,6 +1547,25 @@ body {
   transform: none;
 }
 
+.battle-layout .hand-grid .card-trait-tooltip {
+  max-width: min(260px, calc(100vw - 48px)) !important;
+  box-sizing: border-box !important;
+}
+
+/* 左欄卡牌（第 1、3 張）：從卡牌左側對齊向右展開 */
+.battle-layout .hand-grid .card:nth-child(odd) .card-trait-tooltip {
+  left: 0 !important;
+  right: auto !important;
+  transform: none !important;
+}
+
+/* 右欄卡牌（第 2、4 張）：從卡牌右側對齊向左展開，避免撞到側邊欄右邊界被切掉 */
+.battle-layout .hand-grid .card:nth-child(even) .card-trait-tooltip {
+  left: auto !important;
+  right: 0 !important;
+  transform: none !important;
+}
+
 .card-trait-lore {
   font-style: normal !important;
   font-synthesis: none !important;
