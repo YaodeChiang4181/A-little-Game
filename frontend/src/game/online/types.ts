@@ -1,4 +1,4 @@
-import { Character, Stance, Terrain, RoundResolutionResult } from '../types';
+import { Character, StanceType, Terrain, FlankTerrain, RoundResolutionResult, TurnPhase } from '../types';
 
 export type OnlineRole = 'HOST' | 'GUEST';
 
@@ -15,8 +15,13 @@ export type NetworkMessageType =
   | 'HELLO'
   | 'WELCOME'
   | 'ROUND_START'
-  | 'DEPLOY_READY'
-  | 'SUBMIT_DEPLOY'
+  | 'SUBMIT_STANCE'
+  | 'STANCE_PHASE_START'
+  | 'SUBMIT_FLANKS'
+  | 'FLANKS_RESOLVED'
+  | 'CENTER_PHASE_START'
+  | 'SUBMIT_CENTER'
+  | 'DISCARD_REVEALED'
   | 'ROUND_RESOLVED'
   | 'REMATCH_REQUEST'
   | 'REMATCH_START'
@@ -46,29 +51,70 @@ export interface RoundStartMessage extends BaseNetworkMessage {
   roundNumber: number;
   laneConstraintId: string;
   terrains: Terrain[];
+  flankTerrains: [FlankTerrain, FlankTerrain];
   guestHand: Character[];
-  roundPool: Character[];
   hostHp: number;
   guestHp: number;
   hostAtk: number;
   guestAtk: number;
+  hostChargeStack: 0 | 1;
+  guestChargeStack: 0 | 1;
+  hostDiscardPile: Character[];
+  guestDiscardPile: Character[];
+  phaseDeadline: number;
 }
 
-export interface DeployReadyMessage extends BaseNetworkMessage {
-  type: 'DEPLOY_READY';
-  isReady: boolean;
+export interface SubmitStanceMessage extends BaseNetworkMessage {
+  type: 'SUBMIT_STANCE';
+  stance: StanceType;
 }
 
-export interface SubmitDeployMessage extends BaseNetworkMessage {
-  type: 'SUBMIT_DEPLOY';
-  deployment: Character[];
-  stance: Stance;
+export interface StancePhaseStartMessage extends BaseNetworkMessage {
+  type: 'STANCE_PHASE_START';
+  phaseDeadline: number;
+}
+
+export interface SubmitFlanksMessage extends BaseNetworkMessage {
+  type: 'SUBMIT_FLANKS';
+  flanks: [Character, Character];
+}
+
+export interface FlanksResolvedMessage extends BaseNetworkMessage {
+  type: 'FLANKS_RESOLVED';
+  hostFlanks: [Character, Character];
+  guestFlanks: [Character, Character];
+  hostFlankScore: number;
+  guestFlankScore: number;
+  flankMargin: number;
+  playerEnvironmentalDamage: number;
+  enemyEnvironmentalDamage: number;
+  terrainLogs: string[];
+  phaseDeadline: number;
+}
+
+export interface CenterPhaseStartMessage extends BaseNetworkMessage {
+  type: 'CENTER_PHASE_START';
+  phaseDeadline: number;
+}
+
+export interface SubmitCenterMessage extends BaseNetworkMessage {
+  type: 'SUBMIT_CENTER';
+  centerCard: Character;
+  discardCard?: Character;
+}
+
+export interface DiscardRevealedMessage extends BaseNetworkMessage {
+  type: 'DISCARD_REVEALED';
+  side: OnlineRole;
+  card: Character;
 }
 
 export interface RoundResolvedMessage extends BaseNetworkMessage {
   type: 'ROUND_RESOLVED';
   hostDeployment: Character[];
   guestDeployment: Character[];
+  hostDiscard?: Character;
+  guestDiscard?: Character;
   result: RoundResolutionResult;
 }
 
@@ -96,8 +142,13 @@ export type NetworkMessage =
   | HelloMessage
   | WelcomeMessage
   | RoundStartMessage
-  | DeployReadyMessage
-  | SubmitDeployMessage
+  | SubmitStanceMessage
+  | StancePhaseStartMessage
+  | SubmitFlanksMessage
+  | FlanksResolvedMessage
+  | CenterPhaseStartMessage
+  | SubmitCenterMessage
+  | DiscardRevealedMessage
   | RoundResolvedMessage
   | RematchRequestMessage
   | RematchStartMessage
@@ -108,8 +159,10 @@ export type NetworkMessage =
 export interface OnlineMatchState {
   roomCode: string;
   role: OnlineRole;
-  myStance: Stance;
-  opponentStance: Stance | null;
+  phase: TurnPhase;
+  phaseSecondsRemaining: number;
+  myStance: StanceType;
+  opponentStance: StanceType | null;
   roundNumber: number;
   myHp: number;
   opponentHp: number;
@@ -117,11 +170,14 @@ export interface OnlineMatchState {
   opponentAtk: number;
   myHand: Character[];
   myDeployment: (Character | null)[];
+  myDiscardPile: Character[];
+  opponentDiscardPile: Character[];
+  flankTerrains: [FlankTerrain, FlankTerrain];
+  flankMargin: number | null;
   opponentReady: boolean;
   myReady: boolean;
   currentTerrains: Terrain[];
   laneConstraintId: string;
-  roundPool: Character[];
   isResolving: boolean;
   gameStatus: 'lobby' | 'playing' | 'game_over';
   winner: OnlineRole | null;

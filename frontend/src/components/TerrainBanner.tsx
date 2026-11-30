@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Terrain, LaneConstraint } from '../game/types';
+import { Terrain, FlankTerrain, LaneConstraint } from '../game/types';
 import { MULTIPLIERS } from '../game/engine';
 import { PixelTerrainSigil } from './PixelIcons';
 
 export interface TerrainBannerProps {
-  terrain?: Terrain;
+  terrain?: Terrain | FlankTerrain;
   laneIndex?: number;              // 0, 1, 2
   multiplier?: number;             // 1 或 2
   constraint?: LaneConstraint;     // 中路禁令
@@ -82,7 +82,7 @@ export const TerrainBanner: React.FC<TerrainBannerProps> = ({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
         <PixelTerrainSigil
-          terrainId={resolvedLaneIndex === 1 ? 'arena' : 'town'}
+          terrainId={terrain?.icon ?? (resolvedLaneIndex === 1 ? 'arena' : 'town')}
           color={themeColor}
           size={14}
         />

@@ -1,16 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Character, LaneConstraint, Stance, Terrain, SingleBattleRecord, RoundResolutionResult } from '../game/types';
+import { Character, FlankTerrain, LaneConstraint, StanceType, Terrain, SingleBattleRecord, RoundResolutionResult, TurnPhase } from '../game/types';
 import { drawFromCyclingDeck, groupRosterByTier } from '../game/gameService';
-import { createStandardDeck } from '../game/registry/characters';
+import { createStandardDeck, getAllCharacters } from '../game/registry/characters';
 import { LANE_CONSTRAINTS, drawRandomLaneConstraint, getLaneConstraint } from '../game/registry/laneConstraints';
+import { drawUniqueFlankTerrains } from '../game/registry/terrains';
 import { addGold } from '../game/economy/wallet';
-import { resolveRound } from '../game/engine';
+import { calculateFlankSummary, resolveStagedRound } from '../game/engine';
 import { networkManager } from '../game/online/networkManager';
 import { NetworkMessage } from '../game/online/types';
 import { soundManager } from '../game/soundManager';
 import { CardView } from './CardView';
 import { TerrainBanner } from './TerrainBanner';
-import { PixelHeart, PixelPieceIcon } from './PixelIcons';
+import { PixelHeart, PixelPieceIcon, PixelFlame } from './PixelIcons';
+
+const STANCE_LABELS: Record<StanceType, string> = {
+  CHARGE: '蓄力攻擊',
+  PIERCE: '破防攻擊',
+  DEFEND: '防禦'
+};
+
+const PHASE_LABELS: Record<TurnPhase, string> = {
+  STANCE_SELECT: '姿態宣告',
+  PHASE1_FLANKS: '左右路佈陣',
+  PHASE1_REVEAL: '左右路開牌',
+  PHASE2_CENTER: '中路決策',
+  PHASE2_REVEAL: '總結算'
+};
 
 interface OnlineMatchViewProps {
   roomCode: string;
@@ -24,9 +39,13 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
   onExit
 }) => {
   const [roundNumber, setRoundNumber] = useState<number>(1);
-  const [myStance, setMyStance] = useState<Stance>('ODD');
-  const [opponentStance, setOpponentStance] = useState<Stance | null>(null);
-  const myStanceRef = useRef<Stance>('ODD');
+  const [phase, setPhase] = useState<TurnPhase>('STANCE_SELECT');
+  const phaseRef = useRef<TurnPhase>('STANCE_SELECT');
+  const [phaseSecondsRemaining, setPhaseSecondsRemaining] = useState(15);
+  const [phaseDeadline, setPhaseDeadline] = useState(Date.now() + 15000);
+  const [myStance, setMyStance] = useState<StanceType>('CHARGE');
+  const [opponentStance, setOpponentStance] = useState<StanceType | null>(null);
+  const myStanceRef = useRef<StanceType>('CHARGE');
   myStanceRef.current = myStance;
 
   const [myHp, setMyHp] = useState<number>(3);
@@ -36,11 +55,23 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
 
   const [myHand, setMyHand] = useState<Character[]>([]);
   const [myDeployment, setMyDeployment] = useState<(Character | null)[]>([null, null, null]);
-  const [opponentDeployment, setOpponentDeployment] = useState<Character[] | null>(null);
+  const [opponentDeployment, setOpponentDeployment] = useState<(Character | null)[] | null>(null);
+  const [myDiscardPile, setMyDiscardPile] = useState<Character[]>([]);
+  const [opponentDiscardPile, setOpponentDiscardPile] = useState<Character[]>([]);
+  const myDiscardPileRef = useRef<Character[]>([]);
+  const opponentDiscardPileRef = useRef<Character[]>([]);
+  myDiscardPileRef.current = myDiscardPile;
+  opponentDiscardPileRef.current = opponentDiscardPile;
+  const [flankTerrains, setFlankTerrains] = useState<[FlankTerrain, FlankTerrain]>(drawUniqueFlankTerrains());
+  const flankTerrainsRef = useRef<[FlankTerrain, FlankTerrain]>(flankTerrains);
+  flankTerrainsRef.current = flankTerrains;
+  const [flankMargin, setFlankMargin] = useState<number | null>(null);
+  const [flankScores, setFlankScores] = useState<{ host: number; guest: number } | null>(null);
+  const [flankLogs, setFlankLogs] = useState<string[]>([]);
 
   const [currentTerrains, setCurrentTerrains] = useState<Terrain[]>([]);
   const [currentConstraint, setCurrentConstraint] = useState<LaneConstraint>(LANE_CONSTRAINTS[0]);
-  const [roundPool, setRoundPool] = useState<Character[]>([]);
+  const [roundPool, setRoundPool] = useState<Character[]>(() => getAllCharacters());
 
   const [myReady, setMyReady] = useState<boolean>(false);
   const [opponentReady, setOpponentReady] = useState<boolean>(false);
@@ -76,9 +107,19 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
   const [rematchRequestedByOpponent, setRematchRequestedByOpponent] = useState<boolean>(false);
 
   // 房主暫存挑戰者出牌
-  const guestDeploymentRef = useRef<Character[] | null>(null);
-  const hostDeploymentRef = useRef<Character[] | null>(null);
-  const guestStanceRef = useRef<Stance>('ODD');
+  const guestFlanksRef = useRef<[Character, Character] | null>(null);
+  const hostFlanksRef = useRef<[Character, Character] | null>(null);
+  const guestCenterRef = useRef<{ center: Character; discard?: Character } | null>(null);
+  const hostCenterRef = useRef<{ center: Character; discard?: Character } | null>(null);
+  const guestStanceRef = useRef<StanceType>('CHARGE');
+  const guestStanceSubmittedRef = useRef(false);
+  const hostStanceSubmittedRef = useRef(false);
+  const hostHandRef = useRef<Character[]>([]);
+  const guestHandRef = useRef<Character[]>([]);
+  const hostFlanksSubmittedRef = useRef(false);
+  const guestFlanksSubmittedRef = useRef(false);
+  const hostChargeStackRef = useRef<0 | 1>(0);
+  const guestChargeStackRef = useRef<0 | 1>(0);
   const roundNumberRef = useRef<number>(1);
   const hostDeckRef = useRef<Character[]>([]);
   const guestDeckRef = useRef<Character[]>([]);
@@ -97,6 +138,13 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     roundNumberRef.current = roundNumber;
   }, [roundNumber]);
 
+  useEffect(() => {
+    const tick = () => setPhaseSecondsRemaining(Math.max(0, Math.ceil((phaseDeadline - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [phaseDeadline]);
+
   /**
    * 房主啟動指定回合 (deal new round)
    */
@@ -110,23 +158,31 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
       hostDeckPoolRef.current = [...hostDeckRef.current];
       guestDeckPoolRef.current = [...guestDeckRef.current];
       roundHistoryRef.current = [];
+      myDiscardPileRef.current = []; opponentDiscardPileRef.current = [];
+      setMyDiscardPile([]); setOpponentDiscardPile([]);
+      hostChargeStackRef.current = 0; guestChargeStackRef.current = 0;
     }
-    const hostDraw = drawFromCyclingDeck(hostDeckRef.current, 3, hostDeckPoolRef.current);
-    const guestDraw = drawFromCyclingDeck(guestDeckRef.current, 3, guestDeckPoolRef.current);
+    const hostDraw = drawFromCyclingDeck(hostDeckRef.current, 4, hostDeckPoolRef.current);
+    const guestDraw = drawFromCyclingDeck(guestDeckRef.current, 4, guestDeckPoolRef.current);
     const hostHand = hostDraw.hand;
     const guestHand = guestDraw.hand;
     hostDeckRef.current = hostDraw.deck;
     guestDeckRef.current = guestDraw.deck;
     const constraint = drawRandomLaneConstraint();
+    const flankPair = targetRound === 1 ? drawUniqueFlankTerrains() : flankTerrainsRef.current;
+    flankTerrainsRef.current = flankPair;
     const terrains: Terrain[] = [
-      { id: 'left_lane', name: '左翼陣線', weight: 1, icon: 'town', color: '#64748b', description: '常規陣線，倍率 ×1。' },
+      { id: flankPair[0].id, name: flankPair[0].name, weight: 1, icon: 'town', color: flankPair[0].color, description: flankPair[0].description },
       { id: 'middle_lane', name: `中路核心 · ${constraint.name}`, weight: 2, icon: 'arena', color: constraint.color, description: constraint.description },
-      { id: 'right_lane', name: '右翼陣線', weight: 1, icon: 'town', color: '#64748b', description: '常規陣線，倍率 ×1。' }
+      { id: flankPair[1].id, name: flankPair[1].name, weight: 1, icon: 'town', color: flankPair[1].color, description: flankPair[1].description }
     ];
-    const pool = [...hostHand, ...guestHand].sort((a, b) => (a.base_level ?? a.level ?? 0) - (b.base_level ?? b.level ?? 0));
+    const pool = getAllCharacters().sort((a, b) => (a.base_level ?? a.level ?? 0) - (b.base_level ?? b.level ?? 0));
 
     setRoundNumber(targetRound);
-    setMyStance('ODD');
+    setMyStance('CHARGE');
+    setPhase('STANCE_SELECT'); phaseRef.current = 'STANCE_SELECT';
+    setPhaseDeadline(Date.now() + 15000); setPhaseSecondsRemaining(15);
+    setFlankTerrains(flankPair); setFlankMargin(null); setFlankScores(null); setFlankLogs([]);
     setOpponentStance(null);
     setMyHp(currentHostHp);
     setOpponentHp(currentGuestHp);
@@ -152,8 +208,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     setBattleLogs([]);
     setEarnedReward(null);
 
-    guestDeploymentRef.current = null;
-    hostDeploymentRef.current = null;
+    hostHandRef.current = hostHand; guestHandRef.current = guestHand;
+    hostStanceSubmittedRef.current = false; guestStanceSubmittedRef.current = false;
+    hostFlanksSubmittedRef.current = false; guestFlanksSubmittedRef.current = false;
+    hostFlanksRef.current = null; guestFlanksRef.current = null; hostCenterRef.current = null; guestCenterRef.current = null;
 
     // 發送給挑戰者
     networkManager.send({
@@ -161,9 +219,14 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
       sender: 'HOST',
       roundNumber: targetRound,
       terrains,
+      flankTerrains: flankPair,
       laneConstraintId: constraint.id,
       guestHand,
-      roundPool: pool,
+      hostChargeStack: hostChargeStackRef.current,
+      guestChargeStack: guestChargeStackRef.current,
+      hostDiscardPile: myDiscardPileRef.current,
+      guestDiscardPile: opponentDiscardPileRef.current,
+      phaseDeadline: Date.now() + 15000,
       hostHp: currentHostHp,
       guestHp: currentGuestHp,
       hostAtk: currentHostAtk,
@@ -214,7 +277,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
       case 'ROUND_START': {
         // 挑戰者接收回合開始
         setRoundNumber(msg.roundNumber);
-        setMyStance('ODD');
+        setMyStance('CHARGE');
+        setPhase('STANCE_SELECT'); phaseRef.current = 'STANCE_SELECT';
+        setPhaseDeadline(msg.phaseDeadline); setFlankTerrains(msg.flankTerrains);
+        flankTerrainsRef.current = msg.flankTerrains;
         setOpponentStance(null);
         setMyHp(msg.guestHp);
         setOpponentHp(msg.hostHp);
@@ -229,7 +295,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
         setOpponentDeployment(null);
         setCurrentTerrains(msg.terrains);
         setCurrentConstraint(getLaneConstraint(msg.laneConstraintId));
-        setRoundPool([...msg.roundPool].sort((a, b) => (a.base_level ?? a.level ?? 0) - (b.base_level ?? b.level ?? 0)));
+        setRoundPool(getAllCharacters().sort((a, b) => (a.base_level ?? a.level ?? 0) - (b.base_level ?? b.level ?? 0)));
+        myDiscardPileRef.current = msg.guestDiscardPile; opponentDiscardPileRef.current = msg.hostDiscardPile;
+        setMyDiscardPile(msg.guestDiscardPile); setOpponentDiscardPile(msg.hostDiscardPile);
+        guestHandRef.current = msg.guestHand; hostChargeStackRef.current = msg.hostChargeStack; guestChargeStackRef.current = msg.guestChargeStack;
         setMyReady(false);
         setOpponentReady(false);
         setIsResolving(false);
@@ -240,22 +309,51 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
         break;
       }
 
-      case 'DEPLOY_READY': {
-        setOpponentReady(msg.isReady);
-        soundManager.playSfx('enemyDeal');
+      case 'STANCE_PHASE_START': {
+        setPhase('PHASE1_FLANKS'); phaseRef.current = 'PHASE1_FLANKS';
+        setPhaseDeadline(msg.phaseDeadline); setMyReady(false); setOpponentReady(false);
         break;
       }
-
-      case 'SUBMIT_DEPLOY': {
-        // 房主收到挑戰者的佈署
-        guestDeploymentRef.current = msg.deployment;
+      case 'SUBMIT_STANCE': {
         guestStanceRef.current = msg.stance;
+        guestStanceSubmittedRef.current = true;
         setOpponentReady(true);
-
-        // 若房主自己也已經點擊出征，則立即結算！
-        if (hostDeploymentRef.current) {
-          hostResolveTurn(hostDeploymentRef.current, msg.deployment, msg.stance);
+        if (isHost && hostStanceSubmittedRef.current) {
+          const deadline = Date.now() + 15000;
+          setPhase('PHASE1_FLANKS'); phaseRef.current = 'PHASE1_FLANKS'; setPhaseDeadline(deadline); setMyReady(false); setOpponentReady(false);
+          networkManager.send({ type: 'STANCE_PHASE_START', sender: 'HOST', phaseDeadline: deadline, timestamp: Date.now() });
         }
+        break;
+      }
+      case 'SUBMIT_FLANKS': {
+        guestFlanksRef.current = msg.flanks; guestFlanksSubmittedRef.current = true; setOpponentReady(true);
+        if (isHost && hostFlanksSubmittedRef.current) hostResolveFlanks();
+        break;
+      }
+      case 'FLANKS_RESOLVED': {
+        const host = msg.hostFlanks, guest = msg.guestFlanks;
+        setOpponentDeployment(isHost ? [guest[0], null, guest[1]] : [host[0], null, host[1]]);
+        setMyDeployment(isHost ? [host[0], null, host[1]] : [guest[0], null, guest[1]]);
+        setFlankMargin(isHost ? msg.flankMargin : -msg.flankMargin);
+        setFlankScores(isHost ? { host: msg.hostFlankScore, guest: msg.guestFlankScore } : { host: msg.guestFlankScore, guest: msg.hostFlankScore });
+        setFlankLogs(msg.terrainLogs); setPhase('PHASE2_CENTER'); phaseRef.current = 'PHASE2_CENTER';
+        setPhaseDeadline(msg.phaseDeadline); setMyReady(false); setOpponentReady(false);
+        break;
+      }
+      case 'CENTER_PHASE_START': {
+        setPhase('PHASE2_CENTER'); phaseRef.current = 'PHASE2_CENTER'; setPhaseDeadline(msg.phaseDeadline);
+        break;
+      }
+      case 'DISCARD_REVEALED': {
+        if (msg.side === (isHost ? 'GUEST' : 'HOST')) {
+          opponentDiscardPileRef.current = [...opponentDiscardPileRef.current, msg.card];
+          setOpponentDiscardPile(opponentDiscardPileRef.current);
+        }
+        break;
+      }
+      case 'SUBMIT_CENTER': {
+        guestCenterRef.current = { center: msg.centerCard, discard: msg.discardCard };
+        if (isHost && hostCenterRef.current) hostResolveStagedRound();
         break;
       }
 
@@ -264,7 +362,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
         const enemyCards = msg.hostDeployment;
 
         setOpponentDeployment(enemyCards);
+        setMyDeployment(isHost ? msg.hostDeployment : msg.guestDeployment);
         setOpponentStance(msg.result.playerStance);
+        hostChargeStackRef.current = isHost ? (msg.result.playerChargeStackAfter ?? 0) : (msg.result.enemyChargeStackAfter ?? 0);
+        guestChargeStackRef.current = isHost ? (msg.result.enemyChargeStackAfter ?? 0) : (msg.result.playerChargeStackAfter ?? 0);
         setPendingResult(msg.result);
         setBattleLogs([]);
         setIsResolving(true);
@@ -296,15 +397,38 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     }
   };
 
-  /**
-   * 房主執行核心結算並廣播
-   */
-  const hostResolveTurn = (hDeploy: Character[], gDeploy: Character[], gStance: Stance) => {
+  const hostResolveFlanks = () => {
+    if (!hostFlanksRef.current || !guestFlanksRef.current || !guestStanceSubmittedRef.current) return;
+    const summary = calculateFlankSummary(hostFlanksRef.current, guestFlanksRef.current, flankTerrainsRef.current,
+      myStanceRef.current, guestStanceRef.current, roundNumberRef.current);
+    const deadline = Date.now() + 8000;
+    setPhase('PHASE2_CENTER'); phaseRef.current = 'PHASE2_CENTER'; setPhaseDeadline(deadline);
+    setMyReady(false); setOpponentReady(false);
+    const message = { type: 'FLANKS_RESOLVED' as const, sender: 'HOST' as const,
+      hostFlanks: hostFlanksRef.current, guestFlanks: guestFlanksRef.current,
+      hostFlankScore: summary.playerFlankScore, guestFlankScore: summary.enemyFlankScore,
+      flankMargin: summary.flankMargin, playerEnvironmentalDamage: summary.playerEnvironmentalDamage,
+      enemyEnvironmentalDamage: summary.enemyEnvironmentalDamage, terrainLogs: summary.terrainLogs,
+      phaseDeadline: deadline, timestamp: Date.now() };
+    networkManager.send(message);
+    setMyDeployment([hostFlanksRef.current[0], null, hostFlanksRef.current[1]]);
+    setOpponentDeployment([guestFlanksRef.current[0], null, guestFlanksRef.current[1]]);
+    setFlankMargin(summary.flankMargin); setFlankScores({ host: summary.playerFlankScore, guest: summary.enemyFlankScore });
+    setFlankLogs(summary.terrainLogs);
+  };
+
+  const hostResolveStagedRound = () => {
+    if (!hostFlanksRef.current || !guestFlanksRef.current || !hostCenterRef.current || !guestCenterRef.current) return;
     const roundNum = roundNumberRef.current;
-    const result = resolveRound(
-      hDeploy, gDeploy, myStanceRef.current, gStance, currentConstraintRef.current,
-      roundNum, hostHpRef.current, guestHpRef.current, hostAtkRef.current, guestAtkRef.current, roundHistoryRef.current
-    );
+    const hostCards: [Character, Character, Character] = [hostFlanksRef.current[0], hostCenterRef.current.center, hostFlanksRef.current[1]];
+    const guestCards: [Character, Character, Character] = [guestFlanksRef.current[0], guestCenterRef.current.center, guestFlanksRef.current[1]];
+    const result = resolveStagedRound({ playerDeployment: hostCards, enemyDeployment: guestCards,
+      playerStance: myStanceRef.current, enemyStance: guestStanceRef.current,
+      laneConstraint: currentConstraintRef.current, flankTerrains: flankTerrainsRef.current, roundNumber: roundNum,
+      playerHp: hostHpRef.current, enemyHp: guestHpRef.current,
+      playerChargeStack: hostChargeStackRef.current, enemyChargeStack: guestChargeStackRef.current,
+      previousRoundsHistory: roundHistoryRef.current, playerDiscard: hostCenterRef.current.discard,
+      enemyDiscard: guestCenterRef.current.discard, playerDiscardPile: myDiscardPileRef.current, enemyDiscardPile: opponentDiscardPileRef.current });
     roundHistoryRef.current = [...roundHistoryRef.current, {
       round: roundNum,
       playerTotalScore: result.playerTotalScore,
@@ -314,9 +438,11 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     guestHpRef.current = result.enemyHpAfter;
     hostAtkRef.current = result.playerAtkAfter;
     guestAtkRef.current = result.enemyAtkAfter;
-    setOpponentStance(gStance);
+    hostChargeStackRef.current = result.playerChargeStackAfter ?? 0;
+    guestChargeStackRef.current = result.enemyChargeStackAfter ?? 0;
+    setOpponentStance(guestStanceRef.current);
 
-    setOpponentDeployment(gDeploy);
+    setMyDeployment(hostCards); setOpponentDeployment(guestCards);
     setPendingResult(result);
     setBattleLogs([]);
     setIsResolving(true);
@@ -326,8 +452,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     networkManager.send({
       type: 'ROUND_RESOLVED',
       sender: 'HOST',
-      hostDeployment: hDeploy,
-      guestDeployment: gDeploy,
+      hostDeployment: hostCards,
+      guestDeployment: guestCards,
+      hostDiscard: hostCenterRef.current.discard,
+      guestDiscard: guestCenterRef.current.discard,
       result,
       timestamp: Date.now()
     });
@@ -338,48 +466,36 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
    */
   const handleCardClick = (card: Character, index: number) => {
     if (isResolving || myReady || isDeployingRef2.current) return;
-    const emptySlot = myDeployment.findIndex(s => s === null);
-    if (emptySlot !== -1) {
-      isDeployingRef2.current = true;
-      soundManager.ensureContext();
-
-      setLiftingHandIndex(index);
-
-      deployTimerRef2.current = window.setTimeout(() => {
-        const newDeployment = [...myDeployment];
-        newDeployment[emptySlot] = card;
-        setMyDeployment(newDeployment);
-
-        const newHand = [...myHand];
-        newHand.splice(index, 1);
-        setMyHand(newHand);
-
-        setLiftingHandIndex(null);
-        setAnimatingSlot(emptySlot);
-
-        const count = newDeployment.filter(c => c !== null).length;
-        if (count === 3) {
-          soundManager.playSfx('deployReady');
-        } else {
-          soundManager.playSfx('cardDeploy');
-        }
-
-        dropTimerRef2.current = window.setTimeout(() => {
-          setAnimatingSlot(null);
-          isDeployingRef2.current = false;
-          dropTimerRef2.current = null;
-        }, 200);
-
-        deployTimerRef2.current = null;
-      }, 80);
+    soundManager.ensureContext();
+    if (phaseRef.current === 'PHASE1_FLANKS') {
+      const empty = myDeployment[0] === null ? 0 : myDeployment[2] === null ? 2 : -1;
+      if (empty < 0) return;
+      const next = [...myDeployment]; next[empty] = card; setMyDeployment(next);
+      setMyHand(prev => prev.filter((_, i) => i !== index)); soundManager.playSfx('cardDeploy');
+      return;
     }
+    if (phaseRef.current === 'PHASE2_CENTER') {
+      const other = myHand.filter((_, i) => i !== index)[0];
+      const next = [...myDeployment]; next[1] = card; setMyDeployment(next);
+      if (other) {
+        myDiscardPileRef.current = [...myDiscardPileRef.current, other];
+        setMyDiscardPile(myDiscardPileRef.current);
+      }
+      setMyHand([]); setMyReady(true);
+      const center = { centerCard: card, discardCard: other };
+      if (other) networkManager.send({ type: 'DISCARD_REVEALED', sender: isHost ? 'HOST' : 'GUEST', side: isHost ? 'HOST' : 'GUEST', card: other, timestamp: Date.now() });
+      networkManager.send({ type: 'SUBMIT_CENTER', sender: isHost ? 'HOST' : 'GUEST', ...center, timestamp: Date.now() });
+      if (isHost) { hostCenterRef.current = { center: card, discard: other }; if (guestCenterRef.current) hostResolveStagedRound(); }
+      return;
+    }
+    if (phaseRef.current === 'STANCE_SELECT') setMyStance(myStance);
   };
 
   /**
    * 點選戰場槽位：撤回卡牌 (card-recall-out 0.3s)
    */
   const handleSlotClick = (card: Character | null, index: number) => {
-    if (isResolving || card === null || myReady || isDeployingRef2.current) return;
+    if (isResolving || card === null || myReady || isDeployingRef2.current || phaseRef.current !== 'PHASE1_FLANKS' || (index !== 0 && index !== 2)) return;
     isDeployingRef2.current = true;
     soundManager.ensureContext();
     soundManager.playSfx('cardRecall');
@@ -401,8 +517,7 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
    * 確認出兵 (出征決鬥！)
    */
   const submitDeployment = () => {
-    const deployed = myDeployment.filter(c => c !== null) as Character[];
-    if (deployed.length < 3 || isResolving || myReady) return;
+    if (isResolving || myReady) return;
 
     // 提交時清除殘留動畫定時器
     if (deployTimerRef2.current) { window.clearTimeout(deployTimerRef2.current); deployTimerRef2.current = null; }
@@ -413,34 +528,23 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     setAnimatingSlot(null);
     setRecallingSlot(null);
 
-    soundManager.ensureContext();
-    soundManager.playSfx('startClash');
-    setMyReady(true);
-    setInspectedTerrainIndex(null);
-
-    // 發送就緒狀態
-    networkManager.send({
-      type: 'DEPLOY_READY',
-      sender: isHost ? 'HOST' : 'GUEST',
-      isReady: true,
-      timestamp: Date.now()
-    });
-
-    if (isHost) {
-      hostDeploymentRef.current = deployed;
-      // 若挑戰者已先送達出牌，直接結算
-      if (guestDeploymentRef.current) {
-          hostResolveTurn(deployed, guestDeploymentRef.current, guestStanceRef.current);
+    soundManager.ensureContext(); soundManager.playSfx('startClash'); setInspectedTerrainIndex(null);
+    if (phaseRef.current === 'STANCE_SELECT') {
+      if (isHost) hostStanceSubmittedRef.current = true;
+      else { guestStanceSubmittedRef.current = true; guestStanceRef.current = myStance; }
+      networkManager.send({ type: 'SUBMIT_STANCE', sender: isHost ? 'HOST' : 'GUEST', stance: myStance, timestamp: Date.now() });
+      setMyReady(true);
+      if (isHost && guestStanceSubmittedRef.current) {
+        const deadline = Date.now() + 15000; setPhase('PHASE1_FLANKS'); phaseRef.current = 'PHASE1_FLANKS'; setPhaseDeadline(deadline); setMyReady(false); setOpponentReady(false);
+        networkManager.send({ type: 'STANCE_PHASE_START', sender: 'HOST', phaseDeadline: deadline, timestamp: Date.now() });
       }
-    } else {
-      // 挑戰者將手牌發送給房主
-      networkManager.send({
-        type: 'SUBMIT_DEPLOY',
-        sender: 'GUEST',
-        deployment: deployed,
-        stance: myStance,
-        timestamp: Date.now()
-      });
+      return;
+    }
+    if (phaseRef.current === 'PHASE1_FLANKS') {
+      if (!myDeployment[0] || !myDeployment[2]) return;
+      const flanks: [Character, Character] = [myDeployment[0], myDeployment[2]];
+      setMyReady(true); networkManager.send({ type: 'SUBMIT_FLANKS', sender: isHost ? 'HOST' : 'GUEST', flanks, timestamp: Date.now() });
+      if (isHost) { hostFlanksRef.current = flanks; hostFlanksSubmittedRef.current = true; if (guestFlanksRef.current) hostResolveFlanks(); }
     }
   };
 
@@ -592,10 +696,10 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
   };
 
   const deployedCount = myDeployment.filter(c => c !== null).length;
-  const isDeployReady = deployedCount === 3;
+  const isDeployReady = phase === 'PHASE1_FLANKS' ? !!myDeployment[0] && !!myDeployment[2] : phase === 'STANCE_SELECT' ? true : false;
   const renderStanceControls = () => (
     <div style={{ display: 'flex', gap: '6px', margin: '8px 0', padding: '6px', border: '1px solid #334155', background: '#090d16' }}>
-      {(['ODD', 'EVEN'] as Stance[]).map(stance => (
+      {(['CHARGE', 'PIERCE', 'DEFEND'] as StanceType[]).map(stance => (
         <button
           key={stance}
           type="button"
@@ -603,13 +707,13 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
           onClick={() => setMyStance(stance)}
           style={{
             flex: 1, padding: '7px 4px', cursor: isResolving || myReady ? 'not-allowed' : 'pointer',
-            background: myStance === stance ? (stance === 'ODD' ? '#854d0e' : '#7f1d1d') : '#18181b',
+            background: myStance === stance ? (stance === 'CHARGE' ? '#854d0e' : stance === 'PIERCE' ? '#7f1d1d' : '#1e3a8a') : '#18181b',
             color: myStance === stance ? '#fff' : '#94a3b8',
-            border: `2px solid ${myStance === stance ? (stance === 'ODD' ? '#eab308' : '#ef4444') : '#27272a'}`,
+            border: `2px solid ${myStance === stance ? (stance === 'CHARGE' ? '#eab308' : stance === 'PIERCE' ? '#ef4444' : '#60a5fa') : '#27272a'}`,
             fontFamily: 'var(--font-pixel)', fontSize: '10px'
           }}
         >
-          {stance === 'ODD' ? '[ ODD · 蓄力 ]' : '[ EVEN · 攻擊 ]'}
+          {stance === 'CHARGE' ? '[ 蓄力攻擊 ]' : stance === 'PIERCE' ? '[ 破防攻擊 ]' : '[ 防禦 ]'}
         </button>
       ))}
     </div>
@@ -674,20 +778,25 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
       <div className="side-panel player-panel desktop-only" style={{ marginTop: '36px' }}>
         <div className="hud-box player-hud">
           <div style={{ fontWeight: 'bold', color: '#00ffcc', letterSpacing: '1px' }}>
-            [ {myStance} 姿態 ] 我方 ({isHost ? '房主' : '挑戰者'})
+            [ {STANCE_LABELS[myStance]} ] 我方 ({isHost ? '房主' : '挑戰者'})
           </div>
           <div className="hp-bar">{renderHearts(myHp)}</div>
-          <div style={{ fontSize: '11px', color: '#fbbf24' }}>ATK: {myAtk}</div>
+          <div style={{ fontSize: '11px', color: myAtk > 1 ? '#fde047' : '#94a3b8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {myAtk > 1 ? <><PixelFlame size={13} /> [ 已蓄力 · 下次 3 傷 ]</> : '[ 常態 · 未蓄力 ]'}
+          </div>
         </div>
 
         <div style={{ marginTop: '8px', padding: '8px', border: '1px solid #334155', color: '#cbd5e1', fontSize: '11px' }}>
           <strong style={{ color: currentConstraint.color }}>中路禁令：{currentConstraint.name}</strong>
           <div style={{ marginTop: '4px' }}>{currentConstraint.description}</div>
         </div>
+        <div style={{ color: '#fbbf24', fontSize: '11px', marginTop: '4px' }}>
+          [ {PHASE_LABELS[phase]} ] · 剩餘 {phaseSecondsRemaining} 秒
+        </div>
         {renderStanceControls()}
 
         <div style={{ color: '#94a3b8', fontSize: '12px', margin: '10px 0 5px 0' }}>
-          {isDeployReady ? '戰備完畢 · 點擊槽位撤回' : '本回合 3 張全數佈署'}
+          {phase === 'STANCE_SELECT' ? '選擇本回合姿態' : phase === 'PHASE1_FLANKS' ? '選擇兩張牌部署左右路' : phase === 'PHASE2_CENTER' ? '選擇中路牌，另一張公開棄牌' : '回合結算中'}
         </div>
 
         {/* 本回合三張手牌 */}
@@ -726,8 +835,8 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
             : myReady
               ? '已就緒 · 等待對手...'
               : isDeployReady
-                ? '出征決鬥！'
-                : `佈署兵力 (${deployedCount}/3)`}
+                ? phase === 'STANCE_SELECT' ? '確認姿態' : '鎖定左右陣線'
+                : phase === 'PHASE2_CENTER' ? '點擊手牌選擇中路' : `佈署兵力 (${deployedCount}/2)`}
         </button>
       </div>
 
@@ -958,7 +1067,7 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
       <div className="mobile-bottom-tray mobile-only">
         <div className="mobile-hand-hint">
           {opponentReady ? '對手已就緒！' : '對手策劃中...'} |{' '}
-          {isDeployReady ? '戰備完畢 點擊槽位撤回' : `佈署兵力 (${deployedCount}/3)`}
+          {phase === 'STANCE_SELECT' ? '選擇本回合姿態' : phase === 'PHASE1_FLANKS' ? `左右部署 (${deployedCount}/2)` : phase === 'PHASE2_CENTER' ? '選擇中路牌' : '回合結算中'}
         </div>
 
         {renderStanceControls()}
@@ -992,8 +1101,8 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
             : myReady
               ? '已出征 · 等待對手...'
               : isDeployReady
-                ? '出征決鬥！'
-                : `佈署兵力 (${deployedCount}/3)`}
+                ? phase === 'STANCE_SELECT' ? '確認姿態' : '鎖定左右陣線'
+                : phase === 'PHASE2_CENTER' ? '點擊手牌選擇中路' : `佈署兵力 (${deployedCount}/2)`}
         </button>
       </div>
 

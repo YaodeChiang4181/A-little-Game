@@ -1,10 +1,11 @@
-import { Card, Stance, LaneConstraint, RoundResolutionResult } from './types';
+import { Card, Stance, StanceType, LaneConstraint, RoundResolutionResult, FlankTerrain } from './types';
 import { createStandardDeck } from './registry/characters';
 import { drawRandomLaneConstraint } from './registry/laneConstraints';
-import { resolveRound, RoundHistoryEntry } from './engine';
-import { chooseAiDeploymentAndStance } from './aiAgent';
+import { resolveRound, resolveStagedRound, calculateFlankSummary, RoundHistoryEntry } from './engine';
+import { chooseAiCenter, chooseAiFlanks, chooseAiStance, chooseAiDeploymentAndStance } from './aiAgent';
 import { getWallet } from './economy/wallet';
 import { getAllCharacters, shuffleDeck, cloneCard } from './registry/characters';
+import { drawUniqueFlankTerrains } from './registry/terrains';
 
 export function buildPlayerBattleDeck(): Card[] {
   const wallet = getWallet();
@@ -27,7 +28,7 @@ export function buildEnemyBattleDeck(): Card[] {
   return shuffleDeck(cloned);
 }
 
-export const HAND_DRAW_SIZE = 3;
+export const HAND_DRAW_SIZE = 4;
 export const DEPLOY_SIZE = 3;
 
 /**
@@ -77,9 +78,16 @@ export interface GameSession {
   enemyDeck: Card[];            // 敵方牌庫剩餘卡牌
   playerDeckPool: Card[];       // 牌庫循環時重新洗入的完整卡池
   enemyDeckPool: Card[];
-  playerHand: Card[];           // 本回合手牌 (固定 3 張)
-  enemyHand: Card[];            // 敵方手牌 (固定 3 張)
+  playerHand: Card[];           // 本回合手牌 (固定 4 張，選 2 側翼、選 1 中路、棄 1)
+  enemyHand: Card[];            // 敵方手牌 (固定 4 張)
   currentConstraint: LaneConstraint;
+  leftTerrain: FlankTerrain;
+  rightTerrain: FlankTerrain;
+  playerChargeStack: 0 | 1;
+  enemyChargeStack: 0 | 1;
+  playerDiscardPile: Card[];
+  enemyDiscardPile: Card[];
+  turnPhase: 'STANCE_SELECT' | 'PHASE1_FLANKS' | 'PHASE1_REVEAL' | 'PHASE2_CENTER' | 'PHASE2_REVEAL';
   roundHistory: RoundHistoryEntry[];
   // 相容舊介面屬性
   playerRole?: 'ODD' | 'EVEN';
@@ -89,8 +97,7 @@ export interface GameSession {
 }
 
 /**
- * 啟動新對局 (Best Strategy博弈規格)
- * 雙方各自配置 15 張牌庫，每回合發 3 張牌（必全出）
+ * 啟動新對局：雙方各自配置 15 張牌庫，每回合抽滿 4 張；牌庫不足時循環洗牌。
  */
 export function initGameSession(playerHp: number = 3, enemyHp: number = 3): GameSession {
   const fullPlayerDeck = buildPlayerBattleDeck();
@@ -100,6 +107,7 @@ export function initGameSession(playerHp: number = 3, enemyHp: number = 3): Game
   const enemyDraw = drawFromCyclingDeck([], HAND_DRAW_SIZE, fullEnemyDeck);
 
   const currentConstraint = drawRandomLaneConstraint();
+  const [leftTerrain, rightTerrain] = drawUniqueFlankTerrains();
 
   return {
     gameId: `game_${Date.now()}`,
@@ -115,8 +123,141 @@ export function initGameSession(playerHp: number = 3, enemyHp: number = 3): Game
     playerHand: playerDraw.hand,
     enemyHand: enemyDraw.hand,
     currentConstraint,
+    leftTerrain,
+    rightTerrain,
+    playerChargeStack: 0,
+    enemyChargeStack: 0,
+    playerDiscardPile: [],
+    enemyDiscardPile: [],
+    turnPhase: 'STANCE_SELECT',
     roundHistory: []
   };
+}
+
+export interface PreparedAiFlanks {
+  enemyFlanks: [Card, Card];
+  enemyRemaining: Card[];
+  enemyStance: StanceType;
+  flankSummary: ReturnType<typeof calculateFlankSummary>;
+}
+
+/** Phase 1: choose the opponent stance and reveal its two flank cards. */
+export function prepareAiFlanks(
+  session: GameSession,
+  playerFlanks: [Card, Card],
+  playerStance: StanceType
+): PreparedAiFlanks {
+  const terrains: [FlankTerrain, FlankTerrain] = [session.leftTerrain, session.rightTerrain];
+  const ai = chooseAiFlanks(session.enemyHand, session.currentConstraint, terrains);
+  const enemyStance = chooseAiStance({
+    aiHp: session.enemyHp,
+    playerHp: session.playerHp,
+    aiChargeStack: session.enemyChargeStack,
+    playerChargeStack: session.playerChargeStack,
+    roundNumber: session.roundNumber
+  });
+  const flankSummary = calculateFlankSummary(
+    playerFlanks,
+    ai.flanks,
+    terrains,
+    playerStance,
+    enemyStance,
+    session.roundNumber
+  );
+  return { enemyFlanks: ai.flanks, enemyRemaining: ai.remaining, enemyStance, flankSummary };
+}
+
+export function resolveStagedTurn(
+  session: GameSession,
+  playerDeployment: [Card, Card, Card],
+  playerStance: StanceType,
+  playerDiscard: Card,
+  preparedAi?: PreparedAiFlanks
+): {
+  result: RoundResolutionResult;
+  enemyDeployment: [Card, Card, Card];
+  enemyDiscard: Card;
+  enemyStance: StanceType;
+  nextSession?: GameSession;
+} {
+  const terrains: [FlankTerrain, FlankTerrain] = [session.leftTerrain, session.rightTerrain];
+  const aiFlanks = preparedAi
+    ? { flanks: preparedAi.enemyFlanks, remaining: preparedAi.enemyRemaining }
+    : chooseAiFlanks(session.enemyHand, session.currentConstraint, terrains);
+  const preliminaryStance = preparedAi?.enemyStance ?? chooseAiStance({
+    aiHp: session.enemyHp,
+    playerHp: session.playerHp,
+    aiChargeStack: session.enemyChargeStack,
+    playerChargeStack: session.playerChargeStack,
+    roundNumber: session.roundNumber
+  });
+  const flankSummary = calculateFlankSummary(
+    [playerDeployment[0], playerDeployment[2]], aiFlanks.flanks,
+    terrains, playerStance, preliminaryStance, session.roundNumber
+  );
+  const aiCenter = chooseAiCenter(
+    aiFlanks.remaining,
+    session.currentConstraint,
+    -flankSummary.flankMargin,
+    session.playerDiscardPile
+  );
+  const enemyDeployment: [Card, Card, Card] = [aiFlanks.flanks[0], aiCenter.center, aiFlanks.flanks[1]];
+  const enemyDiscard = aiCenter.discard;
+  const enemyStance = preparedAi?.enemyStance ?? chooseAiStance({
+    aiHp: session.enemyHp,
+    playerHp: session.playerHp,
+    aiChargeStack: session.enemyChargeStack,
+    playerChargeStack: session.playerChargeStack,
+    roundNumber: session.roundNumber,
+    projectedWinProbability: aiCenter.projectedWinProbability
+  });
+  const result = resolveStagedRound({
+    playerDeployment,
+    enemyDeployment,
+    playerStance,
+    enemyStance,
+    laneConstraint: session.currentConstraint,
+    flankTerrains: terrains,
+    roundNumber: session.roundNumber,
+    playerHp: session.playerHp,
+    enemyHp: session.enemyHp,
+    playerChargeStack: session.playerChargeStack,
+    enemyChargeStack: session.enemyChargeStack,
+    previousRoundsHistory: session.roundHistory,
+    playerDiscard,
+    enemyDiscard,
+    playerDiscardPile: [...session.playerDiscardPile, playerDiscard],
+    enemyDiscardPile: [...session.enemyDiscardPile, enemyDiscard]
+  });
+  let nextSession: GameSession | undefined;
+  if (!result.gameOver && session.roundNumber < 5) {
+    const playerDraw = drawFromCyclingDeck(session.playerDeck, HAND_DRAW_SIZE, session.playerDeckPool);
+    const enemyDraw = drawFromCyclingDeck(session.enemyDeck, HAND_DRAW_SIZE, session.enemyDeckPool);
+    nextSession = {
+      ...session,
+      roundNumber: session.roundNumber + 1,
+      playerHp: result.playerHpAfter,
+      enemyHp: result.enemyHpAfter,
+      playerAtk: result.playerAtkAfter,
+      enemyAtk: result.enemyAtkAfter,
+      playerChargeStack: result.playerChargeStackAfter ?? session.playerChargeStack,
+      enemyChargeStack: result.enemyChargeStackAfter ?? session.enemyChargeStack,
+      playerDeck: playerDraw.deck,
+      enemyDeck: enemyDraw.deck,
+      playerHand: playerDraw.hand,
+      enemyHand: enemyDraw.hand,
+      currentConstraint: drawRandomLaneConstraint(),
+      playerDiscardPile: [...session.playerDiscardPile, playerDiscard],
+      enemyDiscardPile: [...session.enemyDiscardPile, enemyDiscard],
+      turnPhase: 'STANCE_SELECT',
+      roundHistory: [...session.roundHistory, {
+        round: session.roundNumber,
+        playerTotalScore: result.playerTotalScore,
+        enemyTotalScore: result.enemyTotalScore
+      }]
+    };
+  }
+  return { result, enemyDeployment, enemyDiscard, enemyStance, nextSession };
 }
 
 /**
@@ -187,6 +328,13 @@ export function resolveTurn(
       playerHand: nextPlayerDraw.hand,
       enemyHand: nextEnemyDraw.hand,
       currentConstraint: nextConstraint,
+      leftTerrain: session.leftTerrain,
+      rightTerrain: session.rightTerrain,
+      playerChargeStack: session.playerChargeStack,
+      enemyChargeStack: session.enemyChargeStack,
+      playerDiscardPile: session.playerDiscardPile,
+      enemyDiscardPile: session.enemyDiscardPile,
+      turnPhase: 'STANCE_SELECT',
       roundHistory: [...session.roundHistory, currentHistoryEntry]
     };
   }

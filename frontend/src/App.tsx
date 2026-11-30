@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import './index.css';
-import { Card, Stance, SingleLaneRecord, RoundResolutionResult } from './game/types';
-import { initGameSession, resolveTurn, GameSession } from './game/gameService';
+import { Card, StanceType, SingleLaneRecord, RoundResolutionResult } from './game/types';
+import { initGameSession, prepareAiFlanks, PreparedAiFlanks, resolveStagedTurn, GameSession } from './game/gameService';
 import { calculateProjectedScore, MULTIPLIERS } from './game/engine';
 import { CardView } from './components/CardView';
 import { TerrainBanner } from './components/TerrainBanner';
@@ -10,12 +10,18 @@ import { SettingsModal } from './components/SettingsModal';
 import { TowerView } from './components/TowerView';
 import { OnlineLobbyModal } from './components/OnlineLobbyModal';
 import { OnlineMatchView } from './components/OnlineMatchView';
-import { PixelHeart, PixelCoinIcon } from './components/PixelIcons';
+import { PixelHeart, PixelCoinIcon, PixelFlame } from './components/PixelIcons';
 import { soundManager } from './game/soundManager';
 import { createTowerRun, TowerRunState, getTowerHighScore } from './game/towerEngine';
 import { ShopModal } from './components/ShopModal';
 import { DeckBuilderModal } from './components/DeckBuilderModal';
 import { getWallet, subscribeWallet, addGold, PlayerWallet } from './game/economy/wallet';
+
+const STANCE_LABELS: Record<StanceType, string> = {
+  CHARGE: '蓄力攻擊',
+  PIERCE: '破防攻擊',
+  DEFEND: '防禦'
+};
 
 export default function App() {
   const [gameState, setGameState] = useState<'idle' | 'playing' | 'game_over' | 'tower' | 'online_match'>('idle');
@@ -48,9 +54,14 @@ export default function App() {
   // 當前戰場 3 槽位的佈署 [Lane 0, Lane 1, Lane 2]
   const [deployment, setDeployment] = useState<(Card | null)[]>([null, null, null]);
   // 玩家戰術姿態宣告 (預設 ODD 蓄力充能)
-  const [playerStance, setPlayerStance] = useState<Stance>('ODD');
+  const [playerStance, setPlayerStance] = useState<StanceType>('CHARGE');
+  const [phase, setPhase] = useState<'STANCE_SELECT' | 'PHASE1_FLANKS' | 'PHASE2_CENTER'>('STANCE_SELECT');
+  const [phaseSeconds, setPhaseSeconds] = useState(15);
+  const [preparedAi, setPreparedAi] = useState<PreparedAiFlanks | null>(null);
+  const [playerDiscard, setPlayerDiscard] = useState<Card | null>(null);
+  const phaseActionRef = useRef<() => void>(() => undefined);
   // 敵方已揭露之戰術姿態
-  const [enemyRevealedStance, setEnemyRevealedStance] = useState<Stance | null>(null);
+  const [enemyRevealedStance, setEnemyRevealedStance] = useState<StanceType | null>(null);
 
   // 連貫動效狀態 (L4 手牌起跳 ➔ L1 戰場砸入 ➔ L2 卡槽高光)
   const [liftingHandIndex, setLiftingHandIndex] = useState<number | null>(null);
@@ -173,7 +184,8 @@ export default function App() {
     setSession(newSession);
     setHand(newSession.playerHand);
     setDeployment([null, null, null]);
-    setPlayerStance('ODD');
+    setPlayerStance('CHARGE');
+    setPhase('STANCE_SELECT'); setPhaseSeconds(15); setPreparedAi(null); setPlayerDiscard(null);
     setEnemyRevealedStance(null);
     setDisplayPlayerHp(3);
     setDisplayEnemyHp(3);
@@ -195,7 +207,8 @@ export default function App() {
    */
   const handleHandCardClick = (card: Card, index: number) => {
     if (isResolving || isDeployingRef.current) return;
-    const emptySlot = deployment.findIndex(s => s === null);
+    const emptySlot = phase === 'PHASE1_FLANKS' ? ([0, 2].find(i => deployment[i] === null) ?? -1) :
+      (phase === 'PHASE2_CENTER' && deployment[1] === null ? 1 : -1);
     if (emptySlot !== -1) {
       isDeployingRef.current = true;
       soundManager.ensureContext();
@@ -209,13 +222,16 @@ export default function App() {
 
         const newHand = [...hand];
         newHand.splice(index, 1);
-        setHand(newHand);
+        if (phase === 'PHASE2_CENTER' && emptySlot === 1) {
+          setPlayerDiscard(newHand[0] ?? null);
+          setHand([]);
+        } else setHand(newHand);
 
         setLiftingHandIndex(null);
         setAnimatingSlot(emptySlot);
 
         const count = newDeployment.filter(c => c !== null).length;
-        if (count === 3) {
+        if (count === 2) {
           soundManager.playSfx('deployReady');
         } else {
           soundManager.playSfx('cardDeploy');
@@ -236,7 +252,8 @@ export default function App() {
    * 點選戰場槽位：撤回卡牌至手牌區
    */
   const handleSlotClick = (card: Card | null, index: number) => {
-    if (isResolving || card === null || isDeployingRef.current) return;
+    const allowed = phase === 'PHASE1_FLANKS' ? index === 0 || index === 2 : phase === 'PHASE2_CENTER' ? index === 1 : false;
+    if (isResolving || card === null || isDeployingRef.current || !allowed) return;
     isDeployingRef.current = true;
     soundManager.ensureContext();
     soundManager.playSfx('cardRecall');
@@ -244,7 +261,12 @@ export default function App() {
     setRecallingSlot(index);
 
     recallTimerRef.current = window.setTimeout(() => {
-      setHand(prev => [...prev, card]);
+      if (phase === 'PHASE2_CENTER' && index === 1 && playerDiscard) {
+        setHand(prev => [...prev, card, playerDiscard]);
+        setPlayerDiscard(null);
+      } else {
+        setHand(prev => [...prev, card]);
+      }
       const newDeployment = [...deployment];
       newDeployment[index] = null;
       setDeployment(newDeployment);
@@ -258,8 +280,20 @@ export default function App() {
    * 提交佈署並觸發三路對決
    */
   const submitDeployment = () => {
-    const deployedCount = deployment.filter(c => c !== null).length;
-    if (deployedCount < 3 || !session || isResolving) return;
+    if (!session || isResolving) return;
+    if (phase === 'STANCE_SELECT') {
+      setPhase('PHASE1_FLANKS'); setPhaseSeconds(15); soundManager.playSfx('click');
+      return;
+    }
+    if (phase === 'PHASE1_FLANKS') {
+      if (!deployment[0] || !deployment[2]) return;
+      const prepared = prepareAiFlanks(session, [deployment[0], deployment[2]], playerStance);
+      setPreparedAi(prepared);
+      setPhase('PHASE2_CENTER'); setPhaseSeconds(8);
+      soundManager.playSfx('cardReveal');
+      return;
+    }
+    if (phase !== 'PHASE2_CENTER' || !deployment[0] || !deployment[2] || !deployment[1] || !playerDiscard) return;
 
     clearDeployTimers();
     setInspectedLaneIndex(null);
@@ -268,11 +302,7 @@ export default function App() {
     setIsResolving(true);
 
     // 本地純前端引擎即時結算
-    const { result, enemyStance, nextSession } = resolveTurn(
-      session,
-      deployment as Card[],
-      playerStance
-    );
+    const { result, enemyStance, nextSession } = resolveStagedTurn(session, deployment as [Card, Card, Card], playerStance, playerDiscard, preparedAi ?? undefined);
 
     setPendingResult(result);
     setEnemyRevealedStance(enemyStance);
@@ -282,6 +312,49 @@ export default function App() {
     // 啟動動畫序列：敵方 3 張卡依序就位
     setDealStep(0);
   };
+
+  // Phase countdown and safe deterministic fallback actions.
+  phaseActionRef.current = () => {
+    if (phase === 'PHASE1_FLANKS' && session) {
+      const missing = [0, 2].filter(i => !deployment[i]);
+      const autoCards = [...hand];
+      const next = [...deployment];
+      missing.forEach(i => { const card = autoCards.shift(); if (card) next[i] = card; });
+      setDeployment(next); setHand(autoCards);
+      if (next[0] && next[2]) {
+        setPreparedAi(prepareAiFlanks(session, [next[0], next[2]], playerStance));
+        setPhase('PHASE2_CENTER'); setPhaseSeconds(8);
+      }
+    } else if (phase === 'PHASE2_CENTER') {
+      const legal = hand.filter(c => session?.currentConstraint.check(c) ?? false)
+        .sort((a,b) => (b.base_level ?? b.level ?? 1) - (a.base_level ?? a.level ?? 1));
+      const center = legal[0] ?? hand[0]; const discard = hand.find(c => c.id !== center?.id);
+      if (center && discard && session) {
+        const next: [Card, Card, Card] = [deployment[0]!, center, deployment[2]!];
+        const { result, enemyStance, nextSession } = resolveStagedTurn(session, next, playerStance, discard, preparedAi ?? undefined);
+        setDeployment(next); setPlayerDiscard(discard); setHand([]); setPendingResult(result);
+        setEnemyRevealedStance(enemyStance); setPendingNextSession(nextSession ?? null); setLaneLogs([]);
+        setIsResolving(true); setDealStep(0);
+      }
+    }
+  };
+  useEffect(() => {
+    if (gameState !== 'playing' || isResolving || phase === 'STANCE_SELECT') return;
+    const timer = window.setInterval(() => setPhaseSeconds(s => {
+      if (s <= 1) { window.setTimeout(() => phaseActionRef.current(), 0); return phase === 'PHASE1_FLANKS' ? 15 : 8; }
+      return s - 1;
+    }), 1000);
+    return () => window.clearInterval(timer);
+  }, [gameState, phase, isResolving]);
+
+  useEffect(() => {
+    if (gameState !== 'playing' || phase !== 'PHASE2_CENTER' || hand.length !== 2 || isResolving) return;
+    const sameOptions = hand[0].base_level === hand[1].base_level &&
+      (hand[0].trait?.id ?? '') === (hand[1].trait?.id ?? '');
+    if (!sameOptions) return;
+    const timer = window.setTimeout(() => phaseActionRef.current(), 1500);
+    return () => window.clearTimeout(timer);
+  }, [gameState, phase, hand, isResolving]);
 
   // 第一階段動畫：敵方卡片依序飛入就位
   useEffect(() => {
@@ -332,13 +405,13 @@ export default function App() {
         setDisplayEnemyAtk(pendingResult.enemyAtkAfter);
 
         if (pendingResult.winner === 'player') {
-          if (pendingResult.playerStance === 'ODD') {
+          if (pendingResult.playerStance === 'CHARGE') {
             soundManager.playSfx('victory'); // 蓄力音效
           } else {
             soundManager.playSfx('hitDamage'); // 突擊打擊音效
           }
         } else if (pendingResult.winner === 'enemy') {
-          if (pendingResult.enemyStance === 'ODD') {
+          if (pendingResult.enemyStance === 'CHARGE') {
             soundManager.playSfx('traitTrigger');
           } else {
             soundManager.playSfx('hitDamage');
@@ -382,6 +455,7 @@ export default function App() {
               setPendingNextSession(null);
             }
             setDeployment([null, null, null]);
+            setPhase('STANCE_SELECT'); setPhaseSeconds(15); setPreparedAi(null); setPlayerDiscard(null);
             setEnemyRevealedStance(null);
           }
 
@@ -408,8 +482,9 @@ export default function App() {
     ));
   };
 
-  const deployedCount = deployment.filter(c => c !== null).length;
-  const isDeployReady = deployedCount === 3;
+  const isDeployReady = phase === 'STANCE_SELECT' ? true : phase === 'PHASE1_FLANKS'
+    ? Boolean(deployment[0] && deployment[2])
+    : Boolean(deployment[0] && deployment[2] && deployment[1] && playerDiscard);
   const currentConstraint = session?.currentConstraint;
 
   // 即時預估己方戰力
@@ -420,35 +495,36 @@ export default function App() {
   // 專業像素風格無 Emoji 教學頁面
   const TUTORIAL_PAGES = [
     {
-      title: "[ 三路奇偶博弈規格 ]",
-      text: "每回合存在 3 個戰場：左翼 (×1)、中路核心 (×2 帶禁令)、右翼 (×1)！\n雙方每回合抽取 3 張手牌，必須全數分別指派至三路。\n總積分高者為本回合勝者，可執行宣告之戰術姿態！",
+      title: "[ 三路戰場與兩階段出牌 ]",
+      text: "每回合抽滿 4 張手牌，採兩階段出牌：\n1. 第一階段 (15秒)：先選 2 張蓋牌部署至左翼 (×1) 與右翼 (×1)，開牌結算左右詞綴。\n2. 第二階段 (8秒)：依側翼分差，從剩餘 2 張選 1 張打入中路 (×2 帶禁令)，另 1 張公開棄置！",
       graphic: (
         <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', fontSize: '12px', width: '100%' }}>
           <div style={{ flex: 1, padding: '8px 4px', border: '2px solid #64748b', background: '#090d16', textAlign: 'center' }}>
-            左翼<br /><span style={{ color: '#ffcc00' }}>×1</span>
+            左翼詞綴<br /><span style={{ color: '#ffcc00' }}>×1 先手</span>
           </div>
           <div style={{ flex: 1.2, padding: '8px 4px', border: '2px solid #fbbf24', background: '#18181b', textAlign: 'center' }}>
-            中路核心<br /><span style={{ color: '#fbbf24', fontWeight: 'bold' }}>×2 禁令</span>
+            中路核心<br /><span style={{ color: '#fbbf24', fontWeight: 'bold' }}>×2 決戰</span>
           </div>
           <div style={{ flex: 1, padding: '8px 4px', border: '2px solid #64748b', background: '#090d16', textAlign: 'center' }}>
-            右翼<br /><span style={{ color: '#ffcc00' }}>×1</span>
+            右翼詞綴<br /><span style={{ color: '#ffcc00' }}>×1 先手</span>
           </div>
         </div>
       )
     },
     {
-      title: "[ 戰術姿態宣告：ODD 與 EVEN ]",
-      text: "每回合佈署卡牌時，雙方秘密宣告戰術姿態（盲選）：\n[ 蓄力攻擊 ]：本回合勝出時，自身 ATK +1（可跨回合無限累積）！\n[快速進攻]：本回合勝出時，對敵方造成等於當前 ATK 的直接傷害！命中後 ATK 重置回 01。",
+      title: "[ 戰前三態宣告：蓄力・破防・防禦 ]",
+      text: "每回合開戰前，雙方秘密宣告三種戰術姿態（總戰力勝出方才可發動攻擊）：\n[ 蓄力攻擊 ]：首次勝出蓄力，下次帶蓄力攻擊造成 3 點傷害！\n[ 破防攻擊 ]：勝出造成 1 點傷害（蓄力時 3 傷），且完全無視對手防禦！\n[ 防禦 ]：若本回合戰敗，抵擋對手一般/蓄力攻擊 1 點傷害。",
       graphic: (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', background: 'rgba(15,23,42,0.8)', padding: '10px', border: '2px solid #334155' }}>
-          <div style={{ color: '#fbbf24', fontWeight: 'bold' }}>[ ODD 姿態 ] 蓄力強化：ATK 1 ➔ 2 ➔ 3... 積蓄毀滅一擊</div>
-          <div style={{ color: '#f87171', fontWeight: 'bold' }}>[ EVEN 姿態 ] 致命出鞘：重創敵軍生命，一擊即歸</div>
+          <div style={{ color: '#fbbf24', fontWeight: 'bold' }}>[ 蓄力攻擊 ] 蓄勢疊加 ➔ 下次勝出爆發 3 點重擊</div>
+          <div style={{ color: '#f87171', fontWeight: 'bold' }}>[ 破防攻擊 ] 穩定斬擊 ➔ 完全穿透敵方防禦減傷</div>
+          <div style={{ color: '#60a5fa', fontWeight: 'bold' }}>[ 防禦姿態 ] 穩健減傷 ➔ 戰敗時抵擋 1 點非破防傷害</div>
         </div>
       )
     },
     {
-      title: "[ 中路戰場禁令與特性 ]",
-      text: "中路 (Lane 1) 享有 ×2 關鍵倍率，但每回合受專屬禁令限制！\n若放入未符規格之卡牌（如奇數令放入偶數卡），該卡在中路戰力視為 0。\nLV.1~2 棋子身懷戰術特性，LV.3~4 則為正面抗衡之高戰力核心。",
+      title: "[ 左右環境詞綴與中路禁令 ]",
+      text: "開局為左右翼隨機分配不重複環境詞綴（泥濘反轉、共鳴祭壇、絞肉機、先鋒營地等）！\n中路 (Lane 1) 享有 ×2 關鍵倍率，但每回合受專屬禁令限制，違規者戰力歸 0。",
       graphic: (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#cbd5e1' }}>
           <div>• 【暗影盜賊】(LV.1)：於邊翼 (L0/L2) 戰力 +1</div>
@@ -459,10 +535,10 @@ export default function App() {
     },
     {
       title: "[ 勝利條件與同分仲裁 ]",
-      text: "1. 擊殺勝利：任一方生命歸零立即獲勝！\n2. 回合上限：打滿 5 回合生命較高者獲勝。\n3. 平局仲裁：HP 相同比「第 5 回合總積分」；仍相同比「5 回合累積總積分」；全同則 Draw！",
+      text: "1. 擊殺勝利：任一方生命歸零立即獲勝！\n2. 回合上限：打滿 5 回合生命較高者獲勝。\n3. 平局仲裁：HP 相同比「第 5 回合總積分」；仍相同比「5 回合累積總積分」；全同則平局！",
       graphic: (
         <div style={{ padding: '8px', border: '1px dashed #fbbf24', background: '#090d16', fontSize: '12px', color: '#fbbf24', textAlign: 'center' }}>
-          [ 5 回合定勝負 · 3 點生命 · 15 張對稱牌庫 ]
+          [ 5 回合定勝負 · 3 點生命 · 15 張循環牌庫 ]
         </div>
       )
     }
@@ -710,20 +786,40 @@ export default function App() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8' }}>攻勢威力:</span>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    fontWeight: 'bold',
-                    padding: '2px 6px',
-                    background: displayPlayerAtk > 1 ? '#854d0e' : '#1e293b',
-                    color: displayPlayerAtk > 1 ? '#fef08a' : '#94a3b8',
-                    border: `1px solid ${displayPlayerAtk > 1 ? '#eab308' : '#334155'}`
-                  }}
-                >
-                  [ ⚔ {displayPlayerAtk.toString().padStart(2, '0')} {displayPlayerAtk > 1 ? '蓄力中' : ''} ]
-                </span>
+                <span style={{ fontSize: '11px', color: '#94a3b8' }}>蓄力狀態:</span>
+                {(session?.playerChargeStack === 1 || displayPlayerAtk > 1) ? (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      fontWeight: 'bold',
+                      padding: '2px 6px',
+                      background: '#7c2d12',
+                      color: '#fde047',
+                      border: '1px solid #f97316'
+                    }}
+                  >
+                    <PixelFlame size={13} />
+                    [ 已蓄力 · 下次 3 傷 ]
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      fontWeight: 'bold',
+                      padding: '2px 6px',
+                      background: '#1e293b',
+                      color: '#94a3b8',
+                      border: '1px solid #334155'
+                    }}
+                  >
+                    [ 常態 · 未蓄力 ]
+                  </span>
+                )}
               </div>
             </div>
 
@@ -740,57 +836,20 @@ export default function App() {
                 [ 戰術姿態宣告 (盲選) ]
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <button
-                  type="button"
-                  disabled={isResolving}
-                  onClick={() => {
-                    soundManager.playSfx('click');
-                    setPlayerStance('ODD');
-                  }}
-                  style={{
-                    padding: '6px 8px',
-                    textAlign: 'left',
-                    fontFamily: 'var(--font-pixel)',
-                    fontSize: '11px',
-                    cursor: isResolving ? 'not-allowed' : 'pointer',
-                    background: playerStance === 'ODD' ? '#854d0e' : '#18181b',
-                    color: playerStance === 'ODD' ? '#fef08a' : '#94a3b8',
-                    border: `2px solid ${playerStance === 'ODD' ? '#eab308' : '#27272a'}`
-                  }}
-                >
-                  <div style={{ fontWeight: 'bold' }}>{playerStance === 'ODD' ? '▶ ' : '  '}[ 蓄力攻擊 ]</div>
-                  <div style={{ fontSize: '9px', opacity: 0.8, marginTop: '2px' }}>
-                    勝出時 ATK +1 (可達 {displayPlayerAtk + 1})
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isResolving}
-                  onClick={() => {
-                    soundManager.playSfx('click');
-                    setPlayerStance('EVEN');
-                  }}
-                  style={{
-                    padding: '6px 8px',
-                    textAlign: 'left',
-                    fontFamily: 'var(--font-pixel)',
-                    fontSize: '11px',
-                    cursor: isResolving ? 'not-allowed' : 'pointer',
-                    background: playerStance === 'EVEN' ? '#7f1d1d' : '#18181b',
-                    color: playerStance === 'EVEN' ? '#fecaca' : '#94a3b8',
-                    border: `2px solid ${playerStance === 'EVEN' ? '#ef4444' : '#27272a'}`
-                  }}
-                >
-                  <div style={{ fontWeight: 'bold' }}>{playerStance === 'EVEN' ? '▶ ' : '  '}[快速進攻]</div>
-                  <div style={{ fontSize: '9px', opacity: 0.8, marginTop: '2px' }}>
-                    勝出時造成 {displayPlayerAtk} 點打擊 (命中後歸1)
-                  </div>
-                </button>
+                {([['CHARGE', '蓄力攻擊', '蓄力成功後攻擊造成 3 傷'], ['PIERCE', '破防攻擊', '獲勝造成 1 傷並無視防禦'], ['DEFEND', '防禦', '戰敗時抵擋 1 點傷害']] as [StanceType, string, string][]).map(([stance, label, hint]) => (
+                  <button key={stance} type="button" disabled={isResolving || phase !== 'STANCE_SELECT'} onClick={() => { soundManager.playSfx('click'); setPlayerStance(stance); }}
+                    style={{ padding: '6px 8px', textAlign: 'left', fontFamily: 'var(--font-pixel)', fontSize: '11px', cursor: isResolving ? 'not-allowed' : 'pointer', background: playerStance === stance ? '#854d0e' : '#18181b', color: playerStance === stance ? '#fef08a' : '#94a3b8', border: `2px solid ${playerStance === stance ? '#eab308' : '#27272a'}` }}>
+                    <div style={{ fontWeight: 'bold' }}>{playerStance === stance ? '▶ ' : '  '}[ {label} ]</div><div style={{ fontSize: '9px', opacity: 0.8, marginTop: '2px' }}>{hint}</div>
+                  </button>
+                ))}
               </div>
+              <div style={{ color: '#fbbf24', fontSize: '10px', marginTop: '8px', textAlign: 'center' }}>
+                {phase === 'STANCE_SELECT' ? '選擇姿態後確認，進入左右路佈陣' : `已宣告：${STANCE_LABELS[playerStance]} · ${phase === 'PHASE1_FLANKS' ? `左右路 ${phaseSeconds}s` : `中路 ${phaseSeconds}s`}`}
+              </div>
+              {phase !== 'STANCE_SELECT' && <div style={{ height: '5px', background: '#111827', marginTop: '5px', border: '1px solid #334155' }}><div style={{ height: '100%', width: `${phaseSeconds / (phase === 'PHASE1_FLANKS' ? 15 : 8) * 100}%`, background: phaseSeconds <= 4 ? '#ef4444' : '#fbbf24', transition: 'width 1s steps(10,end)' }} /></div>}
             </div>
 
-            {/* 本回合戰備手牌 (固定 3 張，必全出) */}
+            {/* 四張手牌：先佈置兩側，再選中路並公開棄牌 */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                 <span style={{ fontSize: '11px', color: '#94a3b8' }}>本回合戰備手牌:</span>
@@ -799,7 +858,7 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
                 {hand.map((card, idx) => (
                   <CardView
                     key={card.id}
@@ -809,6 +868,19 @@ export default function App() {
                     onClick={() => handleHandCardClick(card, idx)}
                   />
                 ))}
+              </div>
+              <div style={{ marginTop: '8px', padding: '6px', border: '1px dashed #64748b', background: 'rgba(2,6,23,.75)', minHeight: '62px' }}>
+                <div style={{ color: '#fbbf24', fontSize: '10px', marginBottom: '4px' }}>公開棄牌區 · 我方 {(session?.playerDiscardPile.length ?? 0) + (playerDiscard ? 1 : 0)} / 敵方 {(session?.enemyDiscardPile.length ?? 0) + (pendingResult?.enemyDiscard ? 1 : 0)}</div>
+                {playerDiscard && <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}><CardView character={playerDiscard} color="white" isDiscarding /> <span style={{ color: '#cbd5e1', fontSize: '10px' }}>本回合我方：{playerDiscard.name}</span></div>}
+                {pendingResult?.enemyDiscard && <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' }}><CardView character={pendingResult.enemyDiscard} color="black" isDiscarding /> <span style={{ color: '#cbd5e1', fontSize: '10px' }}>本回合敵方：{pendingResult.enemyDiscard.name}</span></div>}
+                {!playerDiscard && (session?.playerDiscardPile.length || session?.enemyDiscardPile.length) ? (
+                  <div style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.5 }}>
+                    {session?.playerDiscardPile.length ? <div>我方已棄：{session.playerDiscardPile.map(c => `${c.name}(${c.base_level})`).join('、')}</div> : null}
+                    {session?.enemyDiscardPile.length ? <div>敵方已棄：{session.enemyDiscardPile.map(c => `${c.name}(${c.base_level})`).join('、')}</div> : null}
+                  </div>
+                ) : !playerDiscard ? (
+                  <span style={{ color: '#64748b', fontSize: '10px' }}>本回合中路選牌後，另一張牌會公開移入此處。</span>
+                ) : null}
               </div>
             </div>
 
@@ -826,11 +898,17 @@ export default function App() {
                   fontSize: '11px'
                 }}
               >
-                <span style={{ color: '#94a3b8' }}>預估己方戰力:</span>
+                <span style={{ color: '#94a3b8' }}>{phase === 'PHASE1_FLANKS' ? '左右路暫估戰力:' : '目前部署戰力:'}</span>
                 <span style={{ color: '#fbbf24', fontWeight: 'bold', fontFamily: 'monospace', fontSize: '13px' }}>
-                  {projected.total} PTS
+                {projected.total} PTS
                 </span>
               </div>
+
+              {phase === 'PHASE2_CENTER' && preparedAi && (
+                <div style={{ marginBottom: '8px', padding: '7px', background: '#0b1220', border: '1px solid #fbbf24', color: '#fde68a', fontSize: '10px', textAlign: 'center' }}>
+                  側翼淨勝分 {preparedAi.flankSummary.flankMargin >= 0 ? '+' : ''}{preparedAi.flankSummary.flankMargin} · 中路至少需領先 {Math.max(0, Math.floor(-preparedAi.flankSummary.flankMargin / 2) + 1)} 級才可反超攻擊
+                </div>
+              )}
 
               <button
                 className={`btn deploy-btn ${isDeployReady && !isResolving ? 'ready' : ''}`}
@@ -838,7 +916,7 @@ export default function App() {
                 onClick={submitDeployment}
                 style={{ width: '100%', padding: '10px', fontSize: '13px' }}
               >
-                {isResolving ? '交鋒演繹中...' : isDeployReady ? '[ 鎖定出征決鬥！ ]' : `請配置剩餘手牌 (${3 - deployedCount})`}
+                {isResolving ? '交鋒演繹中...' : phase === 'STANCE_SELECT' ? '[ 確認姿態並開始佈陣 ]' : phase === 'PHASE1_FLANKS' ? (isDeployReady ? '[ 翻開左右陣線 ]' : `左右佈陣 · ${phaseSeconds}s`) : (isDeployReady ? '[ 中路出牌並結算 ]' : `選擇中路牌 · ${phaseSeconds}s`)}
               </button>
 
             </div>
@@ -872,6 +950,29 @@ export default function App() {
               </div>
             </div>
 
+            {/* 點擊戰場橫幅展開之詞綴情報條 */}
+            {inspectedLaneIndex !== null && (() => {
+              const targetTerrain = inspectedLaneIndex === 0 ? session?.leftTerrain : inspectedLaneIndex === 2 ? session?.rightTerrain : undefined;
+              const title = inspectedLaneIndex === 1
+                ? `中路核心 · ${currentConstraint?.name || '無禁令'}`
+                : `${inspectedLaneIndex === 0 ? '左翼' : '右翼'} · ${targetTerrain?.name || '常規陣線'}`;
+              const desc = inspectedLaneIndex === 1
+                ? (currentConstraint?.description || '中路戰力享受 ×2 倍率。')
+                : (targetTerrain?.description || '常規推進陣線，乘數倍率 ×1。');
+              const color = inspectedLaneIndex === 1 ? (currentConstraint?.color || '#fbbf24') : (targetTerrain?.color || '#64748b');
+              return (
+                <div
+                  className="terrain-stage-intel-bar"
+                  onClick={() => setInspectedLaneIndex(null)}
+                  style={{ '--intel-color': color, marginBottom: '8px' } as React.CSSProperties}
+                >
+                  <span style={{ color, fontWeight: 'bold' }}>[ {title} · ×{MULTIPLIERS[inspectedLaneIndex]} ]</span>
+                  <span style={{ color: '#cbd5e1' }}>{desc}</span>
+                  <span style={{ marginLeft: 'auto', color: '#64748b', fontSize: '10px' }}>[ 點擊收起 ]</span>
+                </div>
+              );
+            })()}
+
             {/* 三路戰場卡槽 */}
             <div className="battlefields-container" style={{ gap: '10px' }}>
               {[0, 1, 2].map(laneIdx => {
@@ -881,6 +982,7 @@ export default function App() {
                 const isLaneResolved = Boolean(resolveStep > laneIdx && laneRecord);
                 const isLaneCurrent = resolveStep === laneIdx;
                 const isViolated = Boolean(pCard && laneIdx === 1 && currentConstraint && !currentConstraint.check(pCard));
+                const aiFlankCard = phase === 'PHASE2_CENTER' && preparedAi && (laneIdx === 0 ? preparedAi.enemyFlanks[0] : laneIdx === 2 ? preparedAi.enemyFlanks[1] : null);
 
                 return (
                   <div
@@ -888,16 +990,21 @@ export default function App() {
                     className={`field-slot ${laneIdx === 1 ? 'core-lane' : ''}`}
                     style={{
                       border: laneIdx === 1 ? '2px solid #fbbf24' : '1px solid #334155',
-                      background: laneIdx === 1 ? 'rgba(24, 24, 27, 0.7)' : 'rgba(9, 13, 22, 0.7)'
+                      background: laneIdx === 1 ? 'rgba(24, 24, 27, 0.7)' : 'rgba(9, 13, 22, 0.7)',
+                      opacity: phase === 'PHASE2_CENTER' && laneIdx !== 1 ? 0.62 : 1,
+                      transform: phase === 'PHASE2_CENTER' && laneIdx === 1 ? 'scale(1.08)' : undefined,
+                      zIndex: phase === 'PHASE2_CENTER' && laneIdx === 1 ? 3 : 1,
+                      position: 'relative'
                     }}
                   >
                     {/* 戰場路名與倍率標籤 */}
                     <TerrainBanner
+                      terrain={laneIdx === 0 ? session?.leftTerrain : laneIdx === 2 ? session?.rightTerrain : undefined}
                       laneIndex={laneIdx}
                       multiplier={mult}
                       constraint={laneIdx === 1 ? currentConstraint : undefined}
                       isSelected={inspectedLaneIndex === laneIdx}
-                      onSelect={() => setInspectedLaneIndex(laneIdx)}
+                      onSelect={() => setInspectedLaneIndex(prev => prev === laneIdx ? null : laneIdx)}
                     />
 
                     {/* 敵方槽位 */}
@@ -911,6 +1018,8 @@ export default function App() {
                           isViolatedConstraint={isLaneResolved ? (pendingResult?.lanes[laneIdx]?.isEnemyViolatedConstraint ?? false) : false}
                           effectiveLevel={isLaneResolved ? pendingResult?.lanes[laneIdx].enemyEffectiveLevel : undefined}
                         />
+                      ) : aiFlankCard ? (
+                        <CardView character={aiFlankCard} color="black" />
                       ) : (
                         <div className="card-placeholder enemy">?</div>
                       )}
@@ -918,7 +1027,17 @@ export default function App() {
 
                     {/* 中央對抗戰力展示 */}
                     <div className="vs-indicator">
-                      {isLaneResolved ? (
+                      {phase === 'PHASE2_CENTER' && laneIdx !== 1 && preparedAi ? (() => {
+                        const laneDiff = laneIdx === 0
+                          ? preparedAi.flankSummary.leftPlayerScore - preparedAi.flankSummary.leftEnemyScore
+                          : preparedAi.flankSummary.rightPlayerScore - preparedAi.flankSummary.rightEnemyScore;
+                        const color = laneDiff > 0 ? '#00ffcc' : laneDiff < 0 ? '#ff4747' : '#fbbf24';
+                        return (
+                          <span style={{ color, fontSize: '11px', fontWeight: 'bold', fontFamily: 'monospace' }}>
+                            [ 淨勝 {laneDiff > 0 ? `+${laneDiff}` : laneDiff} ]
+                          </span>
+                        );
+                      })() : isLaneResolved ? (
                         <div style={{ fontSize: '11px', fontFamily: 'monospace', fontWeight: 'bold' }}>
                           <span style={{ color: '#00ffcc' }}>{laneRecord.playerScore}</span>
                           <span style={{ color: '#64748b', margin: '0 4px' }}>VS</span>
@@ -943,8 +1062,12 @@ export default function App() {
                           isViolatedConstraint={isViolated}
                           effectiveLevel={isLaneResolved ? laneRecord.playerEffectiveLevel : undefined}
                         />
+                      ) : laneIdx === 1 && phase === 'PHASE1_FLANKS' ? (
+                        <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#fbbf24', background: 'repeating-linear-gradient(135deg,rgba(148,163,184,.15) 0 6px,rgba(2,6,23,.7) 6px 12px)', border: '2px dashed #64748b', fontSize: '11px', letterSpacing: '2px' }}>
+                          [ 鐵鍊鎖定 ]
+                        </div>
                       ) : (
-                        <div className="card-placeholder player">點擊放置</div>
+                        <div className="card-placeholder player">{laneIdx === 1 && phase === 'PHASE2_CENTER' ? '點擊放置中路牌' : '點擊放置'}</div>
                       )}
                     </div>
                   </div>
@@ -970,7 +1093,11 @@ export default function App() {
                 </div>
               ) : (
                 <div style={{ color: '#64748b', fontSize: '11px' }}>
-                  [ 戰備指引 ] 將 3 張手牌指派至對應戰場，確認戰術姿態後點擊「鎖定出征」。
+                  {phase === 'STANCE_SELECT'
+                    ? '[ 戰備指引 ] 請先宣告本回合戰術姿態（蓄力攻擊 / 破防攻擊 / 防禦），確認後進入左右路佈陣。'
+                    : phase === 'PHASE1_FLANKS'
+                      ? '[ 階段一 · 左右佈陣 ] 從 4 張手牌挑選 2 張蓋牌部署至左翼與右翼（15 秒）。'
+                      : '[ 階段二 · 中路決戰 ] 從剩餘 2 張挑選 1 張打入中路 ×2 核心，另 1 張將公開棄置（8 秒）。'}
                 </div>
               )}
             </div>
@@ -994,20 +1121,40 @@ export default function App() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94a3b8' }}>攻勢威力:</span>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    fontWeight: 'bold',
-                    padding: '2px 6px',
-                    background: displayEnemyAtk > 1 ? '#854d0e' : '#1e293b',
-                    color: displayEnemyAtk > 1 ? '#fef08a' : '#94a3b8',
-                    border: `1px solid ${displayEnemyAtk > 1 ? '#eab308' : '#334155'}`
-                  }}
-                >
-                  [ ⚔ {displayEnemyAtk.toString().padStart(2, '0')} {displayEnemyAtk > 1 ? '蓄力中' : ''} ]
-                </span>
+                <span style={{ fontSize: '11px', color: '#94a3b8' }}>蓄力狀態:</span>
+                {(session?.enemyChargeStack === 1 || displayEnemyAtk > 1) ? (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      fontWeight: 'bold',
+                      padding: '2px 6px',
+                      background: '#7c2d12',
+                      color: '#fde047',
+                      border: '1px solid #f97316'
+                    }}
+                  >
+                    <PixelFlame size={13} />
+                    [ 已蓄力 · 下次 3 傷 ]
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      fontWeight: 'bold',
+                      padding: '2px 6px',
+                      background: '#1e293b',
+                      color: '#94a3b8',
+                      border: '1px solid #334155'
+                    }}
+                  >
+                    [ 常態 · 未蓄力 ]
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1034,8 +1181,8 @@ export default function App() {
                 }}
               >
                 {enemyRevealedStance ? (
-                  <span style={{ color: enemyRevealedStance === 'ODD' ? '#fbbf24' : '#f87171', fontWeight: 'bold' }}>
-                    [ {enemyRevealedStance === 'ODD' ? '蓄力攻擊' : 'EVEN · 鋒刃突擊'} ]
+                  <span style={{ color: enemyRevealedStance === 'CHARGE' ? '#fbbf24' : '#f87171', fontWeight: 'bold' }}>
+                    [ {enemyRevealedStance === 'CHARGE' ? '蓄力攻擊' : enemyRevealedStance === 'PIERCE' ? '破防攻擊' : '防禦'} ]
                   </span>
                 ) : (
                   <span style={{ color: '#64748b' }}>[ ？？？ · 隱蔽宣告 ]</span>
@@ -1044,28 +1191,33 @@ export default function App() {
             </div>
 
             {/* 敵方手牌 (背面展示) */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
-                敵方當前手牌 (3 張):
-              </div>
-              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="card black-piece"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '16px',
-                      color: '#64748b'
-                    }}
-                  >
-                    ?
+            {(() => {
+              const enemyHandCount = isResolving ? 0 : phase === 'PHASE2_CENTER' ? 2 : 4;
+              return (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
+                    敵方當前手牌 ({enemyHandCount} 張):
                   </div>
-                ))}
-              </div>
-            </div>
+                  <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                    {Array.from({ length: enemyHandCount }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="card black-piece"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '16px',
+                          color: '#64748b'
+                        }}
+                      >
+                        ?
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </aside>
         </div>
       )

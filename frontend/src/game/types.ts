@@ -4,8 +4,9 @@
  */
 
 // 三態戰術宣告；保留 Stance 名稱供既有元件漸進遷移。
-export type StanceType = 'CHARGE' | 'PIERCE' | 'DEFEND' | 'ODD' | 'EVEN';
-export type Stance = StanceType;
+export type StanceType = 'CHARGE' | 'PIERCE' | 'DEFEND';
+/** Legacy stance values remain accepted only by the compatibility resolver. */
+export type Stance = StanceType | 'ODD' | 'EVEN';
 
 export type TurnPhase =
   | 'STANCE_SELECT'

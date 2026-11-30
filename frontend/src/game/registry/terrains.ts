@@ -66,7 +66,7 @@ export const FLANK_TERRAIN_POOL: FlankTerrain[] = [
     id: 'siphon',
     name: '能量虹吸',
     badge: '蓄力共振',
-    description: '贏得本路的一方若本回合選擇 CHARGE，其方中路戰力額外 +1。',
+    description: '贏得本路的一方若本回合選擇「蓄力攻擊」，其方中路戰力額外 +1。',
     color: '#f59e0b',
     icon: 'siphon',
     weight: 1

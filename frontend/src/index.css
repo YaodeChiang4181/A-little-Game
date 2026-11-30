@@ -1129,6 +1129,19 @@ body {
   will-change: transform, opacity;
 }
 
+@keyframes pixelCardDiscardFly {
+  0% { transform: translate(0, 0) rotateY(0) scale(1); opacity: 1; }
+  35% { transform: translate(18px, -42px) rotateY(90deg) scale(0.92); opacity: 1; }
+  100% { transform: translate(80px, 24px) rotateY(180deg) scale(0.65); opacity: 0.15; }
+}
+
+.card-discard-fly {
+  animation: pixelCardDiscardFly 0.55s steps(8, end) forwards;
+  pointer-events: none !important;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
 /* 生命值心槽 */
 .hp-bar {
   display: flex;

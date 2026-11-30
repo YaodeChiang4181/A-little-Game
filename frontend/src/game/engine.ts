@@ -4,7 +4,9 @@ import {
   LaneConstraint,
   SingleLaneRecord,
   RoundResolutionResult,
-  TraitContext
+  TraitContext,
+  FlankTerrain,
+  StanceType
 } from './types';
 
 export const MAX_HP = 3;
@@ -390,5 +392,319 @@ export function resolveRound(
     player_hp: playerHpAfter,
     enemy_hp: enemyHpAfter,
     game_over: gameOver
+  };
+}
+
+export interface StagedRoundInput {
+  playerDeployment: [Card, Card, Card];
+  enemyDeployment: [Card, Card, Card];
+  playerStance: StanceType;
+  enemyStance: StanceType;
+  laneConstraint: LaneConstraint;
+  flankTerrains: [FlankTerrain, FlankTerrain];
+  roundNumber: number;
+  playerHp: number;
+  enemyHp: number;
+  playerChargeStack?: 0 | 1;
+  enemyChargeStack?: 0 | 1;
+  previousRoundsHistory?: RoundHistoryEntry[];
+  playerDiscard?: Card;
+  enemyDiscard?: Card;
+  playerDiscardPile?: Card[];
+  enemyDiscardPile?: Card[];
+}
+
+export interface FlankSummary {
+  playerFlankScore: number;
+  enemyFlankScore: number;
+  flankMargin: number;
+  leftPlayerScore: number;
+  leftEnemyScore: number;
+  rightPlayerScore: number;
+  rightEnemyScore: number;
+  playerEnvironmentalDamage: number;
+  enemyEnvironmentalDamage: number;
+  terrainLogs: string[];
+}
+
+const cardLevel = (card: Card) => card.base_level ?? card.level ?? 1;
+
+function terrainCardStrength(card: Card, opponent: Card, _laneIndex: 0 | 2, terrain: FlankTerrain): number {
+  const raw = cardLevel(card);
+  if (terrain.id === 'wasteland') return raw;
+  let strength: number = terrain.id === 'mirror' ? Math.min(raw, cardLevel(opponent)) : raw;
+  if (card.trait?.id === 'scout_flank') strength += 1;
+  if (card.trait?.id === 'Dark knight' && cardLevel(opponent) > raw) strength += 1;
+  if (opponent.trait?.id === 'trapper_snare') strength = Math.max(0, strength - 1);
+  if (terrain.id === 'muddy') strength = 5 - strength;
+  if (terrain.id === 'vanguard' && raw <= 2) strength += 2;
+  return strength;
+}
+
+function areConsecutive(deployment: Card[]): boolean {
+  const levels = deployment.map(cardLevel).sort((a, b) => a - b);
+  return levels.length === 3 && levels[1] === levels[0] + 1 && levels[2] === levels[1] + 1;
+}
+
+/** Reveal and score the two ×1 flank lanes. Center remains hidden until phase 2. */
+export function calculateFlankSummary(
+  playerFlanks: [Card, Card],
+  enemyFlanks: [Card, Card],
+  terrains: [FlankTerrain, FlankTerrain],
+  playerStance: StanceType,
+  enemyStance: StanceType,
+  _roundNumber: number
+): FlankSummary {
+  let playerFlankScore = 0;
+  let enemyFlankScore = 0;
+  let leftPlayerScore = 0;
+  let leftEnemyScore = 0;
+  let rightPlayerScore = 0;
+  let rightEnemyScore = 0;
+  let playerEnvironmentalDamage = 0;
+  let enemyEnvironmentalDamage = 0;
+  const terrainLogs: string[] = [];
+  for (let flankIndex = 0; flankIndex < 2; flankIndex += 1) {
+    const laneIndex = (flankIndex === 0 ? 0 : 2) as 0 | 2;
+    const terrain = terrains[flankIndex];
+    const pCard = playerFlanks[flankIndex];
+    const eCard = enemyFlanks[flankIndex];
+    let pStrength = terrainCardStrength(pCard, eCard, laneIndex, terrain);
+    let eStrength = terrainCardStrength(eCard, pCard, laneIndex, terrain);
+    if (terrain.id === 'resonance') {
+      // The full three-card sequence is unknown during phase 1; evaluated in final resolution.
+    }
+    if (terrain.id === 'fortress') {
+      const pWins = pStrength > eStrength;
+      const eWins = eStrength > pStrength;
+      if (cardLevel(pCard) === 4 && pWins) pStrength += 1;
+      if (cardLevel(eCard) === 4 && eWins) eStrength += 1;
+      if (cardLevel(pCard) === 4 && eWins) playerEnvironmentalDamage += 1;
+      if (cardLevel(eCard) === 4 && pWins) enemyEnvironmentalDamage += 1;
+    }
+    if (terrain.id === 'meat_grinder' && pStrength === eStrength) {
+      playerEnvironmentalDamage += 1;
+      enemyEnvironmentalDamage += 1;
+      terrainLogs.push(`${terrain.name}：本路平手，雙方各失去 1 HP。`);
+    }
+    if (flankIndex === 0) {
+      leftPlayerScore = pStrength;
+      leftEnemyScore = eStrength;
+    } else {
+      rightPlayerScore = pStrength;
+      rightEnemyScore = eStrength;
+    }
+    playerFlankScore += pStrength;
+    enemyFlankScore += eStrength;
+    if (pStrength > eStrength && terrain.id === 'siphon' && playerStance === 'CHARGE') terrainLogs.push('能量虹吸：我方中路 +1。');
+    if (eStrength > pStrength && terrain.id === 'siphon' && enemyStance === 'CHARGE') terrainLogs.push('能量虹吸：敵方中路 +1。');
+  }
+  return {
+    playerFlankScore,
+    enemyFlankScore,
+    flankMargin: playerFlankScore - enemyFlankScore,
+    leftPlayerScore,
+    leftEnemyScore,
+    rightPlayerScore,
+    rightEnemyScore,
+    playerEnvironmentalDamage,
+    enemyEnvironmentalDamage,
+    terrainLogs
+  };
+}
+
+/** Resolve both phases using one shared deterministic rules function. */
+export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResult {
+  const pStack = input.playerChargeStack ?? 0;
+  const eStack = input.enemyChargeStack ?? 0;
+  const flankSummary = calculateFlankSummary(
+    [input.playerDeployment[0], input.playerDeployment[2]],
+    [input.enemyDeployment[0], input.enemyDeployment[2]],
+    input.flankTerrains,
+    input.playerStance,
+    input.enemyStance,
+    input.roundNumber
+  );
+  const resonanceP = input.flankTerrains.some(t => t.id === 'resonance') && areConsecutive(input.playerDeployment);
+  const resonanceE = input.flankTerrains.some(t => t.id === 'resonance') && areConsecutive(input.enemyDeployment);
+  const terrainLogs = [...flankSummary.terrainLogs];
+  if (resonanceP) terrainLogs.push('共鳴祭壇：我方三張牌等級連續，祭壇路 +3。');
+  if (resonanceE) terrainLogs.push('共鳴祭壇：敵方三張牌等級連續，祭壇路 +3。');
+  const siphonP = input.flankTerrains.filter((t, i) => t.id === 'siphon' &&
+    terrainCardStrength(input.playerDeployment[i === 0 ? 0 : 2], input.enemyDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) >
+    terrainCardStrength(input.enemyDeployment[i === 0 ? 0 : 2], input.playerDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) && input.playerStance === 'CHARGE').length;
+  const siphonE = input.flankTerrains.filter((t, i) => t.id === 'siphon' &&
+    terrainCardStrength(input.enemyDeployment[i === 0 ? 0 : 2], input.playerDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) >
+    terrainCardStrength(input.playerDeployment[i === 0 ? 0 : 2], input.enemyDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) && input.enemyStance === 'CHARGE').length;
+  const lanes: SingleLaneRecord[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    const pCard = input.playerDeployment[i];
+    const eCard = input.enemyDeployment[i];
+    const mult = MULTIPLIERS[i];
+    const pInvalid = i === 1 && !input.laneConstraint.check(pCard);
+    const eInvalid = i === 1 && !input.laneConstraint.check(eCard);
+    let pLevel = pInvalid ? 0 : cardLevel(pCard);
+    let eLevel = eInvalid ? 0 : cardLevel(eCard);
+    if (i === 0 || i === 2) {
+      const fi = i === 0 ? 0 : 1;
+      const terrain = input.flankTerrains[fi];
+      pLevel = terrainCardStrength(pCard, eCard, i, terrain);
+      eLevel = terrainCardStrength(eCard, pCard, i, terrain);
+      if (terrain.id === 'resonance' && resonanceP) pLevel += 3;
+      if (terrain.id === 'resonance' && resonanceE) eLevel += 3;
+      if (terrain.id === 'fortress') {
+        const pWins = pLevel > eLevel;
+        const eWins = eLevel > pLevel;
+        if (cardLevel(pCard) === 4 && pWins) pLevel += 1;
+        if (cardLevel(eCard) === 4 && eWins) eLevel += 1;
+      }
+    } else {
+      if (!pInvalid && pCard.trait?.id === 'assassin_core') pLevel += 1;
+      if (!eInvalid && eCard.trait?.id === 'assassin_core') eLevel += 1;
+      pLevel += siphonP;
+      eLevel += siphonE;
+      if (!pInvalid && eCard.trait?.id === 'trapper_snare') pLevel = Math.max(0, pLevel - 1);
+      if (!eInvalid && pCard.trait?.id === 'trapper_snare') eLevel = Math.max(0, eLevel - 1);
+      if (!pInvalid && pCard.trait?.id === 'Dark knight' && cardLevel(eCard) > cardLevel(pCard)) pLevel += 1;
+      if (!eInvalid && eCard.trait?.id === 'Dark knight' && cardLevel(pCard) > cardLevel(eCard)) eLevel += 1;
+    }
+    const logs: SingleLaneRecord['traitsTriggered'] = [];
+    if (i === 1 && pInvalid) logs.push({ side: 'player', traitName: input.laneConstraint.name, text: '不符合中路限制，戰力歸 0。' });
+    if (i === 1 && eInvalid) logs.push({ side: 'enemy', traitName: input.laneConstraint.name, text: '不符合中路限制，戰力歸 0。' });
+    lanes.push({
+      laneIndex: i, multiplier: mult, playerCard: pCard, enemyCard: eCard,
+      playerRawLevel: cardLevel(pCard), enemyRawLevel: cardLevel(eCard),
+      playerEffectiveLevel: pLevel, enemyEffectiveLevel: eLevel,
+      playerScore: pLevel * mult, enemyScore: eLevel * mult,
+      isPlayerViolatedConstraint: pInvalid, isEnemyViolatedConstraint: eInvalid,
+      traitsTriggered: logs,
+      terrain: i === 1 ? undefined : input.flankTerrains[i === 0 ? 0 : 1]
+    });
+  }
+
+  let playerTotalScore = lanes.reduce((n, lane) => n + lane.playerScore, 0);
+  let enemyTotalScore = lanes.reduce((n, lane) => n + lane.enemyScore, 0);
+  const flankMargin = (lanes[0].playerScore + lanes[2].playerScore) - (lanes[0].enemyScore + lanes[2].enemyScore);
+  const winner: RoundResolutionResult['winner'] = playerTotalScore > enemyTotalScore ? 'player' : enemyTotalScore > playerTotalScore ? 'enemy' : 'tie';
+  let playerHpAfter = Math.max(0, input.playerHp - flankSummary.playerEnvironmentalDamage);
+  let enemyHpAfter = Math.max(0, input.enemyHp - flankSummary.enemyEnvironmentalDamage);
+  let playerAtkAfter = 1;
+  let enemyAtkAfter = 1;
+  let pStackAfter = pStack;
+  let eStackAfter = eStack;
+  let winnerActionText = '總戰力平手，雙方姿態不發動。';
+  if (winner === 'player') {
+    if (input.playerStance === 'CHARGE') {
+      if (pStack) { enemyHpAfter = Math.max(0, enemyHpAfter - (input.enemyStance === 'DEFEND' ? 2 : 3)); pStackAfter = 0; winnerActionText = '蓄力成功，造成 3 點傷害。'; }
+      else { pStackAfter = 1; winnerActionText = '蓄力成功，攻擊蓄勢完成。'; }
+    } else if (input.playerStance === 'PIERCE') {
+      const damage = pStack ? 3 : 1;
+      enemyHpAfter = Math.max(0, enemyHpAfter - damage);
+      if (pStack) pStackAfter = 0;
+      winnerActionText = `破防成功，造成 ${damage} 點傷害並無視防禦。`;
+    }
+  } else if (winner === 'enemy') {
+    if (input.enemyStance === 'CHARGE') {
+      if (eStack) { playerHpAfter = Math.max(0, playerHpAfter - (input.playerStance === 'DEFEND' ? 2 : 3)); eStackAfter = 0; winnerActionText = '敵方蓄力成功，造成 3 點傷害。'; }
+      else { eStackAfter = 1; winnerActionText = '敵方蓄力完成。'; }
+    } else if (input.enemyStance === 'PIERCE') {
+      const damage = eStack ? 3 : 1;
+      playerHpAfter = Math.max(0, playerHpAfter - damage);
+      if (eStack) eStackAfter = 0;
+      winnerActionText = `敵方破防成功，造成 ${damage} 點傷害並無視防禦。`;
+    }
+  }
+  // PIERCE bypasses DEFEND; ordinary charge damage is reduced by one (minimum zero).
+  const history = input.previousRoundsHistory ?? [];
+  let gameWinner: RoundResolutionResult['gameWinner'] = null;
+  let winReason: RoundResolutionResult['winReason'];
+  let gameOver = false;
+  if (playerHpAfter === 0 || enemyHpAfter === 0) {
+    gameOver = true; winReason = 'HP_DEPLETED';
+    gameWinner = playerHpAfter === enemyHpAfter ? 'draw' : playerHpAfter > 0 ? 'player' : 'enemy';
+  } else if (input.roundNumber >= MAX_ROUNDS) {
+    gameOver = true;
+    if (playerHpAfter !== enemyHpAfter) { gameWinner = playerHpAfter > enemyHpAfter ? 'player' : 'enemy'; winReason = 'ROUND_LIMIT_HP'; }
+    else if (playerTotalScore !== enemyTotalScore) { gameWinner = playerTotalScore > enemyTotalScore ? 'player' : 'enemy'; winReason = 'ROUND_LIMIT_R5_SCORE'; }
+    else {
+      const ps = history.reduce((n, r) => n + r.playerTotalScore, playerTotalScore);
+      const es = history.reduce((n, r) => n + r.enemyTotalScore, enemyTotalScore);
+      gameWinner = ps === es ? 'draw' : ps > es ? 'player' : 'enemy'; winReason = ps === es ? 'DRAW' : 'ROUND_LIMIT_TOTAL_SCORE';
+    }
+  }
+  let winReasonText = '';
+  if (winReason === 'HP_DEPLETED') {
+    winReasonText = gameWinner === 'draw' ? '雙方同時力竭，判定為平局！' : gameWinner === 'player' ? '敵方生命歸零，我方取得殲滅勝利！' : '我方生命歸零，敵軍取得殲滅勝利！';
+  } else if (winReason === 'ROUND_LIMIT_HP') {
+    winReasonText = `打滿 5 回合，${gameWinner === 'player' ? '我方' : '敵方'}存活生命值領先 (${playerHpAfter} vs ${enemyHpAfter})，獲勝！`;
+  } else if (winReason === 'ROUND_LIMIT_R5_SCORE') {
+    winReasonText = `生命值相同，${gameWinner === 'player' ? '我方' : '敵方'}憑藉第 5 回合總積分領先 (${playerTotalScore} vs ${enemyTotalScore}) 奪勝！`;
+  } else if (winReason === 'ROUND_LIMIT_TOTAL_SCORE') {
+    winReasonText = `生命與末局平手，${gameWinner === 'player' ? '我方' : '敵方'}憑藉 5 回合累積總戰力領先奪勝！`;
+  } else if (winReason === 'DRAW') {
+    winReasonText = '經過 5 回合鏖戰，雙方生命與全場累積戰力完全一致，判定為平局！';
+  }
+
+  const battles = lanes.map((l, idx) => {
+    const flankTerrain = idx === 1 ? undefined : input.flankTerrains[idx === 0 ? 0 : 1];
+    return {
+      battlefield: idx + 1,
+      terrain: flankTerrain ? {
+        id: flankTerrain.id,
+        name: flankTerrain.name,
+        weight: 1,
+        icon: flankTerrain.icon,
+        color: flankTerrain.color,
+        description: flankTerrain.description
+      } : {
+        id: 'core_lane',
+        name: `中路 (${input.laneConstraint.badge})`,
+        weight: l.multiplier,
+        icon: 'arena',
+        color: input.laneConstraint.color,
+        description: input.laneConstraint.description
+      },
+      player_card: l.playerRawLevel,
+      enemy_card: l.enemyRawLevel,
+      player_score: l.playerScore,
+      enemy_score: l.enemyScore,
+      player_char: l.playerCard,
+      enemy_char: l.enemyCard,
+      player_eff: l.playerEffectiveLevel,
+      enemy_eff: l.enemyEffectiveLevel,
+      winner: (l.playerScore > l.enemyScore ? 'player' : l.enemyScore > l.playerScore ? 'enemy' : 'tie') as 'player' | 'enemy' | 'tie',
+      diff: Math.abs(l.playerEffectiveLevel - l.enemyEffectiveLevel),
+      score: l.playerScore,
+      weight: l.multiplier,
+      traits_triggered: l.traitsTriggered.map(t => ({
+        side: (t.side === 'lane' ? 'terrain' : t.side) as 'player' | 'enemy' | 'terrain',
+        text: t.text,
+        traitName: t.traitName
+      }))
+    };
+  });
+
+  const damage_to: 'player' | 'enemy' | undefined =
+    enemyHpAfter < input.enemyHp ? 'enemy' : playerHpAfter < input.playerHp ? 'player' : undefined;
+
+  return {
+    roundNumber: input.roundNumber, laneConstraint: input.laneConstraint, lanes,
+    playerStance: input.playerStance, enemyStance: input.enemyStance,
+    playerChargeStackBefore: pStack, enemyChargeStackBefore: eStack,
+    playerChargeStackAfter: pStackAfter, enemyChargeStackAfter: eStackAfter,
+    playerDiscard: input.playerDiscard, enemyDiscard: input.enemyDiscard,
+    playerDiscardPile: input.playerDiscardPile, enemyDiscardPile: input.enemyDiscardPile,
+    flankMargin, playerEnvironmentalDamage: flankSummary.playerEnvironmentalDamage,
+    enemyEnvironmentalDamage: flankSummary.enemyEnvironmentalDamage,
+    terrainLogs,
+    playerTotalScore, enemyTotalScore, winner,
+    playerAtkBefore: input.playerChargeStack ? 3 : 1, enemyAtkBefore: input.enemyChargeStack ? 3 : 1,
+    playerAtkAfter: pStackAfter ? 3 : playerAtkAfter,
+    enemyAtkAfter: eStackAfter ? 3 : enemyAtkAfter,
+    playerHpBefore: input.playerHp, enemyHpBefore: input.enemyHp,
+    playerHpAfter, enemyHpAfter, winnerActionText, gameOver, gameWinner, winReason,
+    winReasonText,
+    battles, damage_to, total_score: playerTotalScore,
+    player_hp: playerHpAfter, enemy_hp: enemyHpAfter, game_over: gameOver
   };
 }

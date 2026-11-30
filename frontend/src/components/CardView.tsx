@@ -14,6 +14,7 @@ interface CardViewProps {
   isLiftingOff?: boolean; // L4 手牌起跳躍離動畫
   isDropIn?: boolean; // L1 戰場破空砸入彈跳動畫
   isRecalling?: boolean; // 戰場卡牌撤回躍出動畫
+  isDiscarding?: boolean; // 翻面拋物線移入公開棄牌區
   isViolatedConstraint?: boolean; // 中路禁令違規 (有效等級視為 0)
   effectiveLevel?: number; // 經結算或特性加成後的有效等級
   onClick?: () => void;
@@ -31,6 +32,7 @@ export const CardView: React.FC<CardViewProps> = ({
   isLiftingOff = false,
   isDropIn = false,
   isRecalling = false,
+  isDiscarding = false,
   isViolatedConstraint = false,
   effectiveLevel,
   onClick,
@@ -79,10 +81,11 @@ export const CardView: React.FC<CardViewProps> = ({
   const liftClass = isLiftingOff ? 'card-lift-off ' : '';
   const dropClass = isDropIn ? 'card-drop-in ' : '';
   const recallClass = isRecalling ? 'card-recall-out ' : '';
+  const discardClass = isDiscarding ? 'card-discard-fly ' : '';
 
   return (
     <div
-      className={`card ${color}-piece ${animClass}${liftClass}${dropClass}${recallClass}${isUnselectedHand ? 'unselected-hand-card' : ''}`.trim()}
+      className={`card ${color}-piece ${animClass}${liftClass}${dropClass}${recallClass}${discardClass}${isUnselectedHand ? 'unselected-hand-card' : ''}`.trim()}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

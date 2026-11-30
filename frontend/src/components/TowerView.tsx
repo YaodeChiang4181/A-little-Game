@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CardView } from './CardView';
 import { TerrainBanner } from './TerrainBanner';
-import { PixelHeart } from './PixelIcons';
+import { PixelHeart, PixelFlame } from './PixelIcons';
 import { soundManager } from '../game/soundManager';
 import {
   TowerRunState,
@@ -12,10 +12,16 @@ import {
   applyCampfireRest,
   applyCampfireTactics,
 } from '../game/towerEngine';
-import { resolveTurn, GameSession } from '../game/gameService';
-import { Character, SingleBattleRecord, RoundResolutionResult, Stance } from '../game/types';
+import { prepareAiFlanks, PreparedAiFlanks, resolveStagedTurn, GameSession } from '../game/gameService';
+import { Character, SingleBattleRecord, RoundResolutionResult, StanceType } from '../game/types';
 import { TowerResultModal } from './TowerResultModal';
 import { addGold } from '../game/economy/wallet';
+
+const STANCE_LABELS: Record<StanceType, string> = {
+  CHARGE: '蓄力攻擊',
+  PIERCE: '破防攻擊',
+  DEFEND: '防禦'
+};
 
 interface TowerViewProps {
   initialState: TowerRunState;
@@ -29,7 +35,12 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
   // 當前戰場 3 槽位佈署
   const [deployment, setDeployment] = useState<(Character | null)[]>([null, null, null]);
   const [hand, setHand] = useState<Character[]>([]);
-  const [playerStance, setPlayerStance] = useState<Stance>('ODD');
+  const [playerStance, setPlayerStance] = useState<StanceType>('CHARGE');
+  const [phase, setPhase] = useState<'STANCE_SELECT' | 'PHASE1_FLANKS' | 'PHASE2_CENTER'>('STANCE_SELECT');
+  const [phaseSeconds, setPhaseSeconds] = useState(15);
+  const [preparedAi, setPreparedAi] = useState<PreparedAiFlanks | null>(null);
+  const [playerDiscard, setPlayerDiscard] = useState<Character | null>(null);
+  const phaseActionRef = useRef<() => void>(() => undefined);
 
   // 連貫動效狀態 (L4 ➔ L1 ➔ L2)
   const [liftingHandIndex, setLiftingHandIndex] = useState<number | null>(null);
@@ -60,6 +71,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
     if (state.status === 'battling' && state.currentSession) {
       setHand(state.currentSession.playerHand);
       setDeployment([null, null, null]);
+      setPlayerStance('CHARGE'); setPhase('STANCE_SELECT'); setPhaseSeconds(15); setPreparedAi(null); setPlayerDiscard(null);
       setDisplayEnemyHp(state.currentSession.enemyHp);
       setBattleLogs([]);
       setIsResolving(false);
@@ -165,6 +177,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             }
             setFloorRounds(prev => prev + 1);
             setDeployment([null, null, null]);
+            setPhase('STANCE_SELECT'); setPhaseSeconds(15); setPreparedAi(null); setPlayerDiscard(null);
           }
 
           setDealStep(-1);
@@ -184,7 +197,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
   // 手牌操作：點選手牌佈署至第一個空槽位 (L4 ➔ L1 連貫動效)
   const handleCardClick = (card: Character, index: number) => {
     if (isResolving || isDeployingRef.current) return;
-    const emptySlot = deployment.findIndex(s => s === null);
+    const emptySlot = phase === 'PHASE1_FLANKS' ? ([0, 2].find(i => deployment[i] === null) ?? -1) : (phase === 'PHASE2_CENTER' && deployment[1] === null ? 1 : -1);
     if (emptySlot !== -1) {
       isDeployingRef.current = true;
       soundManager.ensureContext();
@@ -198,7 +211,8 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
 
         const newHand = [...hand];
         newHand.splice(index, 1);
-        setHand(newHand);
+        if (phase === 'PHASE2_CENTER' && emptySlot === 1) { setPlayerDiscard(newHand[0] ?? null); setHand([]); }
+        else setHand(newHand);
 
         setLiftingHandIndex(null);
         setAnimatingSlot(emptySlot);
@@ -223,7 +237,8 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
 
   // 槽位操作：點選已佈署槽位撤回手牌 (card-recall-out 0.3s)
   const handleSlotClick = (card: Character | null, index: number) => {
-    if (isResolving || card === null || isDeployingRef.current) return;
+    const allowed = phase === 'PHASE1_FLANKS' ? index === 0 || index === 2 : phase === 'PHASE2_CENTER' ? index === 1 : false;
+    if (isResolving || card === null || isDeployingRef.current || !allowed) return;
     isDeployingRef.current = true;
     soundManager.ensureContext();
     soundManager.playSfx('cardRecall');
@@ -231,7 +246,12 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
     setRecallingSlot(index);
 
     recallTimerRef.current = window.setTimeout(() => {
-      setHand(prev => [...prev, card]);
+      if (phase === 'PHASE2_CENTER' && index === 1 && playerDiscard) {
+        setHand(prev => [...prev, card, playerDiscard]);
+        setPlayerDiscard(null);
+      } else {
+        setHand(prev => [...prev, card]);
+      }
       const newDeployment = [...deployment];
       newDeployment[index] = null;
       setDeployment(newDeployment);
@@ -243,8 +263,14 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
 
   // 提交佈署開始決鬥
   const submitDeployment = () => {
-    const deployedCount = deployment.filter(c => c !== null).length;
-    if (deployedCount < 3 || !state.currentSession || isResolving) return;
+    if (!state.currentSession || isResolving) return;
+    if (phase === 'STANCE_SELECT') { setPhase('PHASE1_FLANKS'); setPhaseSeconds(15); soundManager.playSfx('click'); return; }
+    if (phase === 'PHASE1_FLANKS') {
+      if (!deployment[0] || !deployment[2]) return;
+      const prepared = prepareAiFlanks(state.currentSession, [deployment[0], deployment[2]], playerStance);
+      setPreparedAi(prepared); setPhase('PHASE2_CENTER'); setPhaseSeconds(8); soundManager.playSfx('cardReveal'); return;
+    }
+    if (phase !== 'PHASE2_CENTER' || !deployment[0] || !deployment[1] || !deployment[2] || !playerDiscard) return;
 
     // 提交時清除殘留動畫定時器
     if (deployTimerRef.current) { window.clearTimeout(deployTimerRef.current); deployTimerRef.current = null; }
@@ -260,13 +286,10 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
     soundManager.playSfx('startClash');
     setIsResolving(true);
 
-    const { result, nextSession } = resolveTurn(
-      state.currentSession,
-      deployment as Character[],
-      playerStance
-    );
+    const { result, nextSession, enemyStance } = resolveStagedTurn(state.currentSession, deployment as [Character, Character, Character], playerStance, playerDiscard, preparedAi ?? undefined);
 
     setPendingResult(result);
+    setPreparedAi(null); setPlayerDiscard(null);
     setBattleLogs([]);
 
     if (nextSession) {
@@ -277,6 +300,37 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
 
     setDealStep(0);
   };
+
+  phaseActionRef.current = () => {
+    if (phase === 'PHASE1_FLANKS' && state.currentSession) {
+      const next = [...deployment], pool = [...hand];
+      [0, 2].filter(i => !next[i]).forEach(i => { next[i] = pool.shift() ?? null; });
+      setDeployment(next); setHand(pool);
+      if (next[0] && next[2]) { setPreparedAi(prepareAiFlanks(state.currentSession, [next[0], next[2]], playerStance)); setPhase('PHASE2_CENTER'); setPhaseSeconds(8); }
+    } else if (phase === 'PHASE2_CENTER' && state.currentSession) {
+      const legal = hand.filter(c => state.currentSession!.currentConstraint.check(c)).sort((a,b)=>(b.base_level ?? b.level ?? 1)-(a.base_level ?? a.level ?? 1));
+      const center = legal[0] ?? hand[0], discard = hand.find(c => c.id !== center?.id);
+      if (center && discard && state.currentSession) {
+        const next: [Character, Character, Character] = [deployment[0]!, center, deployment[2]!];
+        const { result, nextSession } = resolveStagedTurn(state.currentSession, next, playerStance, discard, preparedAi ?? undefined);
+        setDeployment(next); setPlayerDiscard(discard); setHand([]); setPendingResult(result); setPendingNextSession(nextSession ?? null);
+        setBattleLogs([]); setIsResolving(true); setDealStep(0);
+      }
+    }
+  };
+  useEffect(() => {
+    if (state.status !== 'battling' || isResolving || phase === 'STANCE_SELECT') return;
+    const timer = window.setInterval(() => setPhaseSeconds(s => { if (s <= 1) { window.setTimeout(() => phaseActionRef.current(), 0); return phase === 'PHASE1_FLANKS' ? 15 : 8; } return s-1; }), 1000);
+    return () => window.clearInterval(timer);
+  }, [state.status, phase, isResolving]);
+
+  useEffect(() => {
+    if (state.status !== 'battling' || phase !== 'PHASE2_CENTER' || hand.length !== 2 || isResolving) return;
+    const sameOptions = hand[0].base_level === hand[1].base_level && (hand[0].trait?.id ?? '') === (hand[1].trait?.id ?? '');
+    if (!sameOptions) return;
+    const timer = window.setTimeout(() => phaseActionRef.current(), 1500);
+    return () => window.clearTimeout(timer);
+  }, [state.status, phase, hand, isResolving]);
 
   const handleStartFloor = () => {
     soundManager.playSfx('click');
@@ -293,35 +347,36 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
   };
 
   const deployedCount = deployment.filter(c => c !== null).length;
-  const isDeployReady = deployedCount === 3;
+  const isDeployReady = phase === 'STANCE_SELECT' ? true : phase === 'PHASE1_FLANKS'
+    ? Boolean(deployment[0] && deployment[2]) : Boolean(deployment[0] && deployment[1] && deployment[2] && playerDiscard);
   const currentTerrains = [0, 1, 2].map(index => ({
-    id: `lane-${index}`,
-    name: index === 0 ? '左翼陣線' : index === 1 ? `中路核心 · ${state.currentSession?.currentConstraint.name || '禁令'}` : '右翼陣線',
+    id: index === 1 ? 'middle_lane' : (index === 0 ? state.currentSession?.leftTerrain.id : state.currentSession?.rightTerrain.id) || `lane-${index}`,
+    name: index === 0 ? state.currentSession?.leftTerrain.name || '左翼陣線' : index === 1 ? `中路核心 · ${state.currentSession?.currentConstraint.name || '禁令'}` : state.currentSession?.rightTerrain.name || '右翼陣線',
     weight: index === 1 ? 2 : 1,
-    icon: index === 1 ? 'arena' : 'town',
-    color: index === 1 ? (state.currentSession?.currentConstraint.color || '#fbbf24') : '#64748b',
+    icon: index === 1 ? 'arena' : (index === 0 ? state.currentSession?.leftTerrain.icon : state.currentSession?.rightTerrain.icon) || 'town',
+    color: index === 1 ? (state.currentSession?.currentConstraint.color || '#fbbf24') : (index === 0 ? state.currentSession?.leftTerrain.color : state.currentSession?.rightTerrain.color) || '#64748b',
     description: index === 1
       ? (state.currentSession?.currentConstraint.description || '中路核心，倍率 ×2。')
-      : '常規陣線，倍率 ×1。'
+      : (index === 0 ? state.currentSession?.leftTerrain.description : state.currentSession?.rightTerrain.description) || '常規陣線，倍率 ×1。'
   }));
 
   const renderStanceControls = () => (
     <div style={{ display: 'flex', gap: '6px', margin: '8px 0', padding: '6px', border: '1px solid #334155', background: '#090d16' }}>
-      {(['ODD', 'EVEN'] as Stance[]).map(stance => (
+      {(['CHARGE', 'PIERCE', 'DEFEND'] as StanceType[]).map(stance => (
         <button
           key={stance}
           type="button"
-          disabled={isResolving}
+          disabled={isResolving || phase !== 'STANCE_SELECT'}
           onClick={() => setPlayerStance(stance)}
           style={{
             flex: 1, padding: '7px 4px', cursor: isResolving ? 'not-allowed' : 'pointer',
-            background: playerStance === stance ? (stance === 'ODD' ? '#854d0e' : '#7f1d1d') : '#18181b',
+            background: playerStance === stance ? (stance === 'CHARGE' ? '#854d0e' : stance === 'PIERCE' ? '#7f1d1d' : '#1e3a8a') : '#18181b',
             color: playerStance === stance ? '#fff' : '#94a3b8',
-            border: `2px solid ${playerStance === stance ? (stance === 'ODD' ? '#eab308' : '#ef4444') : '#27272a'}`,
+            border: `2px solid ${playerStance === stance ? (stance === 'CHARGE' ? '#eab308' : stance === 'PIERCE' ? '#ef4444' : '#60a5fa') : '#27272a'}`,
             fontFamily: 'var(--font-pixel)', fontSize: '10px'
           }}
         >
-          {stance === 'ODD' ? '[ ODD · 蓄力 ]' : '[ EVEN · 攻擊 ]'}
+          {stance === 'CHARGE' ? '[ 蓄力攻擊 ]' : stance === 'PIERCE' ? '[ 破防攻擊 ]' : '[ 防禦 ]'}
         </button>
       ))}
     </div>
@@ -503,8 +558,13 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             <div className="hud-box player-hud" style={{ padding: '10px 14px', flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
               {/* 上列：身分與血量 */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'bold', color: '#00ffcc', letterSpacing: '1px', fontSize: '13px', whiteSpace: 'nowrap' }}>
-                  [ {playerStance} 姿態 ] 試煉者
+                <span style={{ fontWeight: 'bold', color: '#00ffcc', letterSpacing: '1px', fontSize: '13px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  [ {STANCE_LABELS[playerStance]} ] 試煉者
+                  {state.currentSession?.playerChargeStack === 1 && (
+                    <span title="已蓄力（下次 3 傷）" style={{ display: 'inline-flex', alignItems: 'center', color: '#fde047', fontSize: '10px' }}>
+                      <PixelFlame size={13} />3傷
+                    </span>
+                  )}
                 </span>
                 <div className="hp-bar" style={{ display: 'flex' }}>
                   {renderHearts(state.playerHp, state.playerMaxHp, 15)}
@@ -527,7 +587,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             {/* 電腦版顯示的手牌區 (3 張) */}
             <div className="hand-section">
               <div className="deck-tag" style={{ color: '#00ffcc', whiteSpace: 'nowrap', fontSize: '11px' }}>
-                [ 本回合手牌 · 3 張全數佈署 ]
+                [ 四張手牌 · 先佈左右，再選中路與公開棄牌 ]
               </div>
               <div
                 className="hand-container"
@@ -553,13 +613,19 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                 )}
               </div>
 
+              <div style={{ marginTop: '8px', padding: '6px', border: '1px dashed #64748b', background: 'rgba(2,6,23,.75)', minHeight: '58px' }}>
+                <div style={{ color: '#fbbf24', fontSize: '10px', marginBottom: '4px' }}>公開棄牌區 · 我方 {state.currentSession?.playerDiscardPile.length ?? 0}{playerDiscard ? '+1' : ''} / 敵方 {state.currentSession?.enemyDiscardPile.length ?? 0}{pendingResult?.enemyDiscard ? '+1' : ''}</div>
+                {playerDiscard ? <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}><CardView character={playerDiscard} color="white" isDiscarding /><span style={{ fontSize: '10px', color: '#cbd5e1' }}>{playerDiscard.name}</span></div> : <span style={{ color: '#64748b', fontSize: '10px' }}>選擇中路後，另一張牌會公開棄置。</span>}
+                {pendingResult?.enemyDiscard && <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' }}><CardView character={pendingResult.enemyDiscard} color="black" isDiscarding /><span style={{ fontSize: '10px', color: '#cbd5e1' }}>敵方：{pendingResult.enemyDiscard.name}</span></div>}
+              </div>
+
               <button
                 className={`btn ${isDeployReady && !isResolving ? 'engage' : ''}`}
                 style={{ width: '100%', padding: '10px', fontSize: '15px' }}
                 onClick={submitDeployment}
                 disabled={!isDeployReady || isResolving}
               >
-                {isResolving ? '決鬥交鋒中...' : isDeployReady ? '出征決鬥！' : `佈署兵力 (${deployedCount}/3)`}
+                {isResolving ? '決鬥交鋒中...' : phase === 'STANCE_SELECT' ? '[ 確認姿態並開始佈陣 ]' : phase === 'PHASE1_FLANKS' ? (isDeployReady ? '[ 翻開左右陣線 ]' : `左右佈陣 · ${phaseSeconds}s`) : (isDeployReady ? '[ 中路出牌並結算 ]' : `選擇中路牌 · ${phaseSeconds}s`)}
               </button>
             </div>
           </div>
@@ -605,6 +671,11 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             })()}
 
             {/* 戰場交鋒區 (嚴格套用 .battlefield 與 .field-slot) */}
+            {phase === 'PHASE2_CENTER' && preparedAi && (
+              <div style={{ margin: '8px 0', padding: '8px', textAlign: 'center', color: '#fde68a', background: '#0b1220', border: '2px solid #fbbf24', fontSize: '11px' }}>
+                側翼淨勝分 {preparedAi.flankSummary.flankMargin >= 0 ? '+' : ''}{preparedAi.flankSummary.flankMargin} · 中路需領先至少 {Math.max(0, Math.floor(-preparedAi.flankSummary.flankMargin / 2) + 1)} 級才可反超
+              </div>
+            )}
             <div className="battlefield">
               {deployment.map((playerChar, i) => {
                 const b = battleLogs[i];
@@ -612,6 +683,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                 const hasDealt = dealStep > i || resolveStep >= 0;
                 // 優先使用當前交鋒所綁定之真實戰場，保證橫幅、算式與倍率 100% 絕對一致
                 const activeBattle = b || pendingResult?.battles?.[i];
+                const aiFlankCard = phase === 'PHASE2_CENTER' && preparedAi && (i === 0 ? preparedAi.enemyFlanks[0] : i === 2 ? preparedAi.enemyFlanks[1] : null);
                 const terrain = (isResolving && activeBattle) ? activeBattle.terrain : (currentTerrains[i] || {
                   id: 'unknown',
                   name: `戰場 ${i + 1}`,
@@ -622,10 +694,14 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                 });
 
                 return (
-                  <div key={i} className="field-slot  {i === 1 ? 'core-lane' : ''}"
+                  <div key={i} className={`field-slot ${i === 1 ? 'core-lane' : ''}`}
                     style={{
                       borderColor: i === 1 ? terrain.color : undefined,
                       boxShadow: i === 1 ? `0 0 12px ${terrain.color}33` : undefined,
+                      opacity: phase === 'PHASE2_CENTER' && i !== 1 ? 0.62 : 1,
+                      transform: phase === 'PHASE2_CENTER' && i === 1 ? 'scale(1.08)' : undefined,
+                      zIndex: phase === 'PHASE2_CENTER' && i === 1 ? 3 : 1,
+                      position: 'relative',
                       '--lane-color': terrain.color,
                     } as React.CSSProperties}
                   >
@@ -648,6 +724,8 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                           isLoser={b.winner === 'player'}
                           isClashing={isClashing}
                         />
+                      ) : aiFlankCard ? (
+                        <CardView character={aiFlankCard} color="black" />
                       ) : hasDealt ? (
                         <div
                           className="card black-piece fly-in"
@@ -655,6 +733,8 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                         >
                           ?
                         </div>
+                      ) : i === 1 && phase === 'PHASE1_FLANKS' ? (
+                        <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#fbbf24', background: 'repeating-linear-gradient(135deg,rgba(148,163,184,.15) 0 6px,rgba(2,6,23,.7) 6px 12px)', border: '2px dashed #64748b', fontSize: '11px', letterSpacing: '2px' }}>[ 鐵鍊鎖定 ]</div>
                       ) : (
                         <div className="card empty" style={{ borderColor: 'rgba(255,255,255,0.15)' }} />
                       )}
@@ -663,9 +743,21 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                     {/* 中央推演算式與 VS */}
                     <div className="clash-center-box">
                       {!isClashing && (
-                        <div style={{ fontSize: '18px', color: '#ffcc00', textShadow: '2px 2px 0 #000', letterSpacing: '1px' }}>
-                          VS
-                        </div>
+                        phase === 'PHASE2_CENTER' && i !== 1 && preparedAi ? (() => {
+                          const laneDiff = i === 0
+                            ? preparedAi.flankSummary.leftPlayerScore - preparedAi.flankSummary.leftEnemyScore
+                            : preparedAi.flankSummary.rightPlayerScore - preparedAi.flankSummary.rightEnemyScore;
+                          const color = laneDiff > 0 ? '#00ffcc' : laneDiff < 0 ? '#ff4747' : '#fbbf24';
+                          return (
+                            <div style={{ fontSize: '12px', color, fontFamily: 'monospace', fontWeight: 'bold', textShadow: '2px 2px 0 #000' }}>
+                              [ 淨勝 {laneDiff > 0 ? `+${laneDiff}` : laneDiff} ]
+                            </div>
+                          );
+                        })() : (
+                          <div style={{ fontSize: '18px', color: '#ffcc00', textShadow: '2px 2px 0 #000', letterSpacing: '1px' }}>
+                            VS
+                          </div>
+                        )
                       )}
 
                       {b && isClashing && (
@@ -712,7 +804,9 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                           isRecalling={recallingSlot === i}
                         />
                       ) : (
-                        <div
+                        i === 1 && phase === 'PHASE1_FLANKS' ? (
+                        <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#fbbf24', background: 'repeating-linear-gradient(135deg,rgba(148,163,184,.15) 0 6px,rgba(2,6,23,.7) 6px 12px)', border: '2px dashed #64748b', fontSize: '11px', letterSpacing: '2px' }}>[ 鐵鍊鎖定 ]</div>
+                        ) : <div
                           className="card empty"
                           style={{
                             borderColor: 'rgba(255,255,255,0.25)',
@@ -728,7 +822,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                           }}
                         >
                           <span style={{ fontSize: '15px', color: '#64748b' }}>+</span>
-                          <span>[ 點選佈署 ]</span>
+                          <span>{i === 1 && phase === 'PHASE2_CENTER' ? '[ 選擇中路牌 ]' : '[ 點選佈署 ]'}</span>
                         </div>
                       )}
                     </div>
@@ -758,9 +852,9 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                 <span style={{ color: state.currentSession.enemyAtk > 1 ? '#facc15' : '#94a3b8' }}>
                   敵方 ATK：{state.currentSession.enemyAtk}{state.currentSession.enemyAtk > 1 ? '（蓄力中）' : ''}
                 </span>
-                <span style={{ color: pendingResult?.enemyStance === 'ODD' ? '#facc15' : pendingResult?.enemyStance === 'EVEN' ? '#f87171' : '#64748b' }}>
+                <span style={{ color: pendingResult?.enemyStance === 'CHARGE' ? '#facc15' : pendingResult?.enemyStance === 'PIERCE' ? '#f87171' : '#60a5fa' }}>
                   {pendingResult?.enemyStance
-                    ? `本回合 ${pendingResult.enemyStance === 'ODD' ? 'ODD 蓄力' : 'EVEN 攻擊'}`
+                    ? `本回合 ${pendingResult.enemyStance === 'CHARGE' ? '蓄力攻擊' : pendingResult.enemyStance === 'PIERCE' ? '破防攻擊' : '防禦'}`
                     : '姿態：隱蔽宣告'}
                 </span>
               </div>
@@ -803,8 +897,9 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
           {/* ============ 手機版專用底部手牌托盤與出兵按鈕 ============ */}
           <div className="mobile-bottom-tray mobile-only">
             <div className="mobile-hand-hint">
-              {isDeployReady ? '[ 戰備完畢 ] 點擊槽位可撤回更換' : `[ 佈署階段 ] 選擇 3 位棋子進戰場 (${deployedCount}/3)`}
+              {phase === 'STANCE_SELECT' ? '先選擇並確認戰術姿態' : phase === 'PHASE1_FLANKS' ? `[ 第一階段 · 左右陣線 ] ${phaseSeconds}s` : `[ 第二階段 · 中路與棄牌 ] ${phaseSeconds}s`}
             </div>
+            {phase !== 'STANCE_SELECT' && <div style={{ height: '5px', background: '#111827', margin: '4px 0', border: '1px solid #334155' }}><div style={{ height: '100%', width: `${phaseSeconds / (phase === 'PHASE1_FLANKS' ? 15 : 8) * 100}%`, background: phaseSeconds <= 4 ? '#ef4444' : '#fbbf24', transition: 'width 1s steps(10,end)' }} /></div>
 
             {renderStanceControls()}
 
@@ -837,7 +932,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
               onClick={submitDeployment}
               disabled={!isDeployReady || isResolving}
             >
-              {isResolving ? '決鬥交鋒中...' : isDeployReady ? '出征決鬥！' : `佈署兵力 (${deployedCount}/3)`}
+              {isResolving ? '決鬥交鋒中...' : phase === 'STANCE_SELECT' ? '[ 確認姿態並開始佈陣 ]' : phase === 'PHASE1_FLANKS' ? (isDeployReady ? '[ 翻開左右陣線 ]' : `左右佈陣 · ${phaseSeconds}s`) : (isDeployReady ? '[ 中路出牌並結算 ]' : `選擇中路牌 · ${phaseSeconds}s`)}
             </button>
           </div>
         </>

@@ -326,7 +326,7 @@ export function chooseAiDeploymentAndStance(
     }
   }
 
-  const stance = chooseAiStance({
+  const modernStance = chooseAiStance({
     aiHp,
     playerHp,
     aiChargeStack: aiAtk > 1 ? 1 : 0,
@@ -334,6 +334,9 @@ export function chooseAiDeploymentAndStance(
     roundNumber,
     projectedWinProbability: 0.5
   });
+  // The legacy one-phase resolver understands only ODD/EVEN. New staged
+  // callers use chooseAiStance directly and never pass through this adapter.
+  const stance: Stance = modernStance === 'CHARGE' ? 'ODD' : 'EVEN';
 
   return {
     deployment: bestDeployment,

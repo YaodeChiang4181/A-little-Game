@@ -454,6 +454,95 @@ export const PixelTerrainSigil: React.FC<{
           <rect x="6" y="10" width="4" height="4" fill="#000" />
         </g>
       )}
+
+      {terrainId === 'resonance' && (
+        <g fill={color}>
+          {/* 共鳴祭壇：三階波紋柱 */}
+          <rect x="3" y="9" width="2" height="5" />
+          <rect x="7" y="5" width="2" height="9" />
+          <rect x="11" y="2" width="2" height="12" />
+          <rect x="2" y="14" width="12" height="1" />
+        </g>
+      )}
+
+      {terrainId === 'meat_grinder' && (
+        <g fill={color}>
+          {/* 絞肉機：交錯齒牙 */}
+          <rect x="2" y="3" width="3" height="3" />
+          <rect x="7" y="3" width="3" height="3" />
+          <rect x="12" y="3" width="2" height="3" />
+          <rect x="4" y="10" width="3" height="3" />
+          <rect x="9" y="10" width="3" height="3" />
+          <rect x="2" y="7" width="12" height="2" />
+        </g>
+      )}
+
+      {terrainId === 'vanguard' && (
+        <g fill={color}>
+          {/* 先鋒營地：雙箭矢突進 */}
+          <rect x="7" y="2" width="2" height="12" />
+          <rect x="5" y="4" width="6" height="2" />
+          <rect x="3" y="6" width="10" height="2" />
+        </g>
+      )}
+
+      {terrainId === 'fortress' && (
+        <g fill={color}>
+          {/* 重裝堡壘：城垛塔樓 */}
+          <rect x="2" y="2" width="3" height="3" />
+          <rect x="7" y="2" width="2" height="3" />
+          <rect x="11" y="2" width="3" height="3" />
+          <rect x="2" y="5" width="12" height="9" />
+          <rect x="6" y="9" width="4" height="5" fill="#000" />
+        </g>
+      )}
+
+      {terrainId === 'siphon' && (
+        <g fill={color}>
+          {/* 能量虹吸：聚能漏斗 */}
+          <rect x="3" y="2" width="10" height="2" />
+          <rect x="5" y="4" width="6" height="3" />
+          <rect x="7" y="7" width="2" height="5" />
+          <rect x="5" y="12" width="6" height="2" />
+        </g>
+      )}
+
+      {terrainId === 'wasteland' && (
+        <g fill={color}>
+          {/* 荒蕪之地：平線岩塊 */}
+          <rect x="2" y="11" width="12" height="2" />
+          <rect x="4" y="8" width="4" height="3" />
+          <rect x="10" y="9" width="3" height="2" />
+        </g>
+      )}
+    </svg>
+  );
+};
+
+/**
+ * 16x16 像素蓄力火焰 (Pixel Flame)
+ * 用於顯示「已蓄力（下次 3 傷）」狀態
+ */
+export const PixelFlame: React.FC<PixelIconProps> = ({
+  size = 16,
+  color = '#f97316',
+  className = ''
+}) => {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      className={className}
+      style={{ shapeRendering: 'crispEdges', display: 'inline-block', verticalAlign: 'middle' }}
+    >
+      <rect x="7" y="1" width="2" height="2" fill={color} />
+      <rect x="6" y="3" width="4" height="2" fill={color} />
+      <rect x="4" y="5" width="8" height="3" fill={color} />
+      <rect x="3" y="8" width="10" height="4" fill="#ea580c" />
+      <rect x="5" y="12" width="6" height="2" fill="#c2410c" />
+      <rect x="6" y="7" width="4" height="4" fill="#fde047" />
+      <rect x="7" y="5" width="2" height="2" fill="#fef08a" />
     </svg>
   );
 };
