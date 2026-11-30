@@ -2613,14 +2613,15 @@ body {
 }
 
 /* ================= 16-bit 硬派像素風捲軸 ================= */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #64748b #0b1120;
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 ::-webkit-scrollbar-track {
