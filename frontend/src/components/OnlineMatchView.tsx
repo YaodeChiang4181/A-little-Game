@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Character, FlankTerrain, LaneConstraint, StanceType, Terrain, SingleBattleRecord, RoundResolutionResult, TurnPhase } from '../game/types';
+import { Character, FlankTerrain, LaneConstraint, StanceType, Terrain, SingleBattleRecord, RoundResolutionResult, TurnPhase, Stance } from '../game/types';
 import { drawFromCyclingDeck, groupRosterByTier } from '../game/gameService';
 import { createStandardDeck, getAllCharacters } from '../game/registry/characters';
 import { LANE_CONSTRAINTS, drawRandomLaneConstraint, getLaneConstraint } from '../game/registry/laneConstraints';
@@ -44,7 +44,7 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
   const [phaseSecondsRemaining, setPhaseSecondsRemaining] = useState(15);
   const [phaseDeadline, setPhaseDeadline] = useState(Date.now() + 15000);
   const [myStance, setMyStance] = useState<StanceType>('CHARGE');
-  const [opponentStance, setOpponentStance] = useState<StanceType | null>(null);
+  const [opponentStance, setOpponentStance] = useState<Stance | StanceType | null>(null);
   const myStanceRef = useRef<StanceType>('CHARGE');
   myStanceRef.current = myStance;
 
@@ -404,12 +404,14 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     const deadline = Date.now() + 8000;
     setPhase('PHASE2_CENTER'); phaseRef.current = 'PHASE2_CENTER'; setPhaseDeadline(deadline);
     setMyReady(false); setOpponentReady(false);
-    const message = { type: 'FLANKS_RESOLVED' as const, sender: 'HOST' as const,
+    const message = {
+      type: 'FLANKS_RESOLVED' as const, sender: 'HOST' as const,
       hostFlanks: hostFlanksRef.current, guestFlanks: guestFlanksRef.current,
       hostFlankScore: summary.playerFlankScore, guestFlankScore: summary.enemyFlankScore,
       flankMargin: summary.flankMargin, playerEnvironmentalDamage: summary.playerEnvironmentalDamage,
       enemyEnvironmentalDamage: summary.enemyEnvironmentalDamage, terrainLogs: summary.terrainLogs,
-      phaseDeadline: deadline, timestamp: Date.now() };
+      phaseDeadline: deadline, timestamp: Date.now()
+    };
     networkManager.send(message);
     setMyDeployment([hostFlanksRef.current[0], null, hostFlanksRef.current[1]]);
     setOpponentDeployment([guestFlanksRef.current[0], null, guestFlanksRef.current[1]]);
@@ -422,13 +424,15 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     const roundNum = roundNumberRef.current;
     const hostCards: [Character, Character, Character] = [hostFlanksRef.current[0], hostCenterRef.current.center, hostFlanksRef.current[1]];
     const guestCards: [Character, Character, Character] = [guestFlanksRef.current[0], guestCenterRef.current.center, guestFlanksRef.current[1]];
-    const result = resolveStagedRound({ playerDeployment: hostCards, enemyDeployment: guestCards,
+    const result = resolveStagedRound({
+      playerDeployment: hostCards, enemyDeployment: guestCards,
       playerStance: myStanceRef.current, enemyStance: guestStanceRef.current,
       laneConstraint: currentConstraintRef.current, flankTerrains: flankTerrainsRef.current, roundNumber: roundNum,
       playerHp: hostHpRef.current, enemyHp: guestHpRef.current,
       playerChargeStack: hostChargeStackRef.current, enemyChargeStack: guestChargeStackRef.current,
       previousRoundsHistory: roundHistoryRef.current, playerDiscard: hostCenterRef.current.discard,
-      enemyDiscard: guestCenterRef.current.discard, playerDiscardPile: myDiscardPileRef.current, enemyDiscardPile: opponentDiscardPileRef.current });
+      enemyDiscard: guestCenterRef.current.discard, playerDiscardPile: myDiscardPileRef.current, enemyDiscardPile: opponentDiscardPileRef.current
+    });
     roundHistoryRef.current = [...roundHistoryRef.current, {
       round: roundNum,
       playerTotalScore: result.playerTotalScore,
