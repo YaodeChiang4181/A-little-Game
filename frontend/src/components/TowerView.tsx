@@ -308,7 +308,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
       setDeployment(next); setHand(pool);
       if (next[0] && next[2]) { setPreparedAi(prepareAiFlanks(state.currentSession, [next[0], next[2]], playerStance)); setPhase('PHASE2_CENTER'); setPhaseSeconds(8); }
     } else if (phase === 'PHASE2_CENTER' && state.currentSession) {
-      const legal = hand.filter(c => state.currentSession!.currentConstraint.check(c)).sort((a,b)=>(b.base_level ?? b.level ?? 1)-(a.base_level ?? a.level ?? 1));
+      const legal = hand.filter(c => state.currentSession!.currentConstraint.check(c)).sort((a, b) => (b.base_level ?? b.level ?? 1) - (a.base_level ?? a.level ?? 1));
       const center = legal[0] ?? hand[0], discard = hand.find(c => c.id !== center?.id);
       if (center && discard && state.currentSession) {
         const next: [Character, Character, Character] = [deployment[0]!, center, deployment[2]!];
@@ -320,7 +320,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
   };
   useEffect(() => {
     if (state.status !== 'battling' || isResolving || phase === 'STANCE_SELECT') return;
-    const timer = window.setInterval(() => setPhaseSeconds(s => { if (s <= 1) { window.setTimeout(() => phaseActionRef.current(), 0); return phase === 'PHASE1_FLANKS' ? 15 : 8; } return s-1; }), 1000);
+    const timer = window.setInterval(() => setPhaseSeconds(s => { if (s <= 1) { window.setTimeout(() => phaseActionRef.current(), 0); return phase === 'PHASE1_FLANKS' ? 15 : 8; } return s - 1; }), 1000);
     return () => window.clearInterval(timer);
   }, [state.status, phase, isResolving]);
 
@@ -805,7 +805,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                         />
                       ) : (
                         i === 1 && phase === 'PHASE1_FLANKS' ? (
-                        <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#fbbf24', background: 'repeating-linear-gradient(135deg,rgba(148,163,184,.15) 0 6px,rgba(2,6,23,.7) 6px 12px)', border: '2px dashed #64748b', fontSize: '11px', letterSpacing: '2px' }}>[ 鐵鍊鎖定 ]</div>
+                          <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#fbbf24', background: 'repeating-linear-gradient(135deg,rgba(148,163,184,.15) 0 6px,rgba(2,6,23,.7) 6px 12px)', border: '2px dashed #64748b', fontSize: '11px', letterSpacing: '2px' }}>[ 鐵鍊鎖定 ]</div>
                         ) : <div
                           className="card empty"
                           style={{
@@ -899,7 +899,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             <div className="mobile-hand-hint">
               {phase === 'STANCE_SELECT' ? '先選擇並確認戰術姿態' : phase === 'PHASE1_FLANKS' ? `[ 第一階段 · 左右陣線 ] ${phaseSeconds}s` : `[ 第二階段 · 中路與棄牌 ] ${phaseSeconds}s`}
             </div>
-            {phase !== 'STANCE_SELECT' && <div style={{ height: '5px', background: '#111827', margin: '4px 0', border: '1px solid #334155' }}><div style={{ height: '100%', width: `${phaseSeconds / (phase === 'PHASE1_FLANKS' ? 15 : 8) * 100}%`, background: phaseSeconds <= 4 ? '#ef4444' : '#fbbf24', transition: 'width 1s steps(10,end)' }} /></div>
+            {phase !== 'STANCE_SELECT' && <div style={{ height: '5px', background: '#111827', margin: '4px 0', border: '1px solid #334155' }}><div style={{ height: '100%', width: `${phaseSeconds / (phase === 'PHASE1_FLANKS' ? 15 : 8) * 100}%`, background: phaseSeconds <= 4 ? '#ef4444' : '#fbbf24', transition: 'width 1s steps(10,end)' }} /></div>}
 
             {renderStanceControls()}
 
