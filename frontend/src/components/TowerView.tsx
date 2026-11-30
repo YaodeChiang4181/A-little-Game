@@ -562,7 +562,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                   [ {STANCE_LABELS[playerStance]} ] 試煉者
                   {state.currentSession?.playerChargeStack === 1 && (
                     <span title="已蓄力（下次 3 傷）" style={{ display: 'inline-flex', alignItems: 'center', color: '#fde047', fontSize: '10px' }}>
-                      <PixelFlame size={13} />3傷
+                      現在攻擊力：3傷
                     </span>
                   )}
                 </span>

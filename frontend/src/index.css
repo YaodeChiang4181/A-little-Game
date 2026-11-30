@@ -517,6 +517,31 @@ body {
     justify-content: flex-start !important;
     flex-shrink: 0 !important;
   }
+
+  .battle-layout .hand-grid,
+  .hand-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    width: 100% !important;
+  }
+
+  /* 2. 調整行動版手牌卡片比例與內距，確保 4 欄窄寬下文字與等級標籤不爆框 */
+  .battle-layout .hand-grid>.card,
+  .battle-layout .hand-grid>div,
+  .hand-grid>.card,
+  .hand-grid>div {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    aspect-ratio: 62 / 92 !important;
+    padding: 4px 2px !important;
+  }
+
+  /* 3. 精簡行動版「戰術姿態宣告」區塊的垂直高度，讓一屏能同時容納姿態＋手牌＋按鈕 */
+  .battle-layout .hud {
+    padding: 8px !important;
+  }
 }
 
 /* ================= 核心舞台與卡牌規格 ================= */
