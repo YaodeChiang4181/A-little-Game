@@ -338,12 +338,13 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
     setState(newState);
   };
 
-  const renderHearts = (hp: number, max: number = 5, size: number = 16) => {
-    return Array.from({ length: max }).map((_, i) => (
-      <span key={i} style={{ display: 'inline-flex', marginRight: '3px' }}>
-        <PixelHeart filled={i < hp} size={size} />
-      </span>
-    ));
+  const renderHearts = (hp: number, max: number = 3, size: number = 16) => {
+    if (max > 3 || hp > 3)
+      return Array.from({ length: max }).map((_, i) => (
+        <span key={i} style={{ display: 'inline-flex', marginRight: '3px' }}>
+          <PixelHeart filled={i < hp} size={size} />
+        </span>
+      ));
   };
 
   const deployedCount = deployment.filter(c => c !== null).length;
