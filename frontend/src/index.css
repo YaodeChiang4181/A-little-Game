@@ -1130,9 +1130,20 @@ body {
 }
 
 @keyframes pixelCardDiscardFly {
-  0% { transform: translate(0, 0) rotateY(0) scale(1); opacity: 1; }
-  35% { transform: translate(18px, -42px) rotateY(90deg) scale(0.92); opacity: 1; }
-  100% { transform: translate(80px, 24px) rotateY(180deg) scale(0.65); opacity: 0.15; }
+  0% {
+    transform: translate(0, 0) rotateY(0) scale(1);
+    opacity: 1;
+  }
+
+  35% {
+    transform: translate(18px, -42px) rotateY(90deg) scale(0.92);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(80px, 24px) rotateY(180deg) scale(0.65);
+    opacity: 0.15;
+  }
 }
 
 .card-discard-fly {
@@ -1469,7 +1480,7 @@ body {
 .card-trait-tooltip {
   position: absolute;
   bottom: calc(100% + 6px);
-  background: rgba(15, 23, 42, 0.98);
+  background: rgba(15, 17, 42, 0.98);
   border: 2px solid #000;
   outline: 2px solid #ffcc00;
   box-shadow: 4px 4px 0 #000;
@@ -1478,7 +1489,8 @@ body {
   width: 200px;
   max-width: 85vw;
   text-align: left;
-  z-index: 250;
+  z-index: 899;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.95);
   pointer-events: none;
   white-space: normal !important;
   word-break: break-word;
@@ -2522,4 +2534,8 @@ body {
 .mode-selection-grid .mode-btn:last-child {
   --accent-color: #fb7185;
   /* 試煉紅 */
+}
+
+.card:hover {
+  z-index: 100 !important;
 }

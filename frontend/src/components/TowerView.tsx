@@ -592,7 +592,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
               <div
                 className="hand-container"
                 style={{
-                  opacity: isResolving ? 0.5 : 1,
+                  opacity: isResolving ? 0.8 : 1,
                   pointerEvents: isResolving ? 'none' : 'auto'
                 }}
               >
@@ -906,7 +906,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
             <div
               className="mobile-hand-container"
               style={{
-                opacity: isResolving ? 0.5 : 1,
+                opacity: isResolving ? 0.8 : 1,
                 pointerEvents: isResolving ? 'none' : 'auto'
               }}
             >

@@ -327,7 +327,7 @@ export default function App() {
       }
     } else if (phase === 'PHASE2_CENTER') {
       const legal = hand.filter(c => session?.currentConstraint.check(c) ?? false)
-        .sort((a,b) => (b.base_level ?? b.level ?? 1) - (a.base_level ?? a.level ?? 1));
+        .sort((a, b) => (b.base_level ?? b.level ?? 1) - (a.base_level ?? a.level ?? 1));
       const center = legal[0] ?? hand[0]; const discard = hand.find(c => c.id !== center?.id);
       if (center && discard && session) {
         const next: [Card, Card, Card] = [deployment[0]!, center, deployment[2]!];
@@ -839,7 +839,7 @@ export default function App() {
                 {([['CHARGE', '蓄力攻擊', '蓄力成功後攻擊造成 3 傷'], ['PIERCE', '破防攻擊', '獲勝造成 1 傷並無視防禦'], ['DEFEND', '防禦', '戰敗時抵擋 1 點傷害']] as [StanceType, string, string][]).map(([stance, label, hint]) => (
                   <button key={stance} type="button" disabled={isResolving || phase !== 'STANCE_SELECT'} onClick={() => { soundManager.playSfx('click'); setPlayerStance(stance); }}
                     style={{ padding: '6px 8px', textAlign: 'left', fontFamily: 'var(--font-pixel)', fontSize: '11px', cursor: isResolving ? 'not-allowed' : 'pointer', background: playerStance === stance ? '#854d0e' : '#18181b', color: playerStance === stance ? '#fef08a' : '#94a3b8', border: `2px solid ${playerStance === stance ? '#eab308' : '#27272a'}` }}>
-                    <div style={{ fontWeight: 'bold' }}>{playerStance === stance ? '▶ ' : '  '}[ {label} ]</div><div style={{ fontSize: '9px', opacity: 0.8, marginTop: '2px' }}>{hint}</div>
+                    <div style={{ fontWeight: 'bold' }}>{playerStance === stance ? '▶ ' : '  '}[ {label} ]</div><div style={{ fontSize: '9px', opacity: 1, marginTop: '2px' }}>{hint}</div>
                   </button>
                 ))}
               </div>
@@ -900,7 +900,7 @@ export default function App() {
               >
                 <span style={{ color: '#94a3b8' }}>{phase === 'PHASE1_FLANKS' ? '左右路暫估戰力:' : '目前部署戰力:'}</span>
                 <span style={{ color: '#fbbf24', fontWeight: 'bold', fontFamily: 'monospace', fontSize: '13px' }}>
-                {projected.total} PTS
+                  {projected.total} PTS
                 </span>
               </div>
 
