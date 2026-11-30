@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Character, LaneConstraint, Stance, Terrain, SingleBattleRecord, RoundResolutionResult } from '../game/types';
-import { groupRosterByTier } from '../game/gameService';
+import { drawFromCyclingDeck, groupRosterByTier } from '../game/gameService';
 import { createStandardDeck } from '../game/registry/characters';
 import { LANE_CONSTRAINTS, drawRandomLaneConstraint, getLaneConstraint } from '../game/registry/laneConstraints';
 import { addGold } from '../game/economy/wallet';
@@ -82,6 +82,8 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
   const roundNumberRef = useRef<number>(1);
   const hostDeckRef = useRef<Character[]>([]);
   const guestDeckRef = useRef<Character[]>([]);
+  const hostDeckPoolRef = useRef<Character[]>([]);
+  const guestDeckPoolRef = useRef<Character[]>([]);
   const hostAtkRef = useRef<number>(1);
   const guestAtkRef = useRef<number>(1);
   const hostHpRef = useRef<number>(3);
@@ -105,12 +107,16 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
     if (targetRound === 1) {
       hostDeckRef.current = createStandardDeck('player');
       guestDeckRef.current = createStandardDeck('enemy');
+      hostDeckPoolRef.current = [...hostDeckRef.current];
+      guestDeckPoolRef.current = [...guestDeckRef.current];
       roundHistoryRef.current = [];
     }
-    const hostHand = hostDeckRef.current.slice(0, 3);
-    const guestHand = guestDeckRef.current.slice(0, 3);
-    hostDeckRef.current = hostDeckRef.current.slice(3);
-    guestDeckRef.current = guestDeckRef.current.slice(3);
+    const hostDraw = drawFromCyclingDeck(hostDeckRef.current, 3, hostDeckPoolRef.current);
+    const guestDraw = drawFromCyclingDeck(guestDeckRef.current, 3, guestDeckPoolRef.current);
+    const hostHand = hostDraw.hand;
+    const guestHand = guestDraw.hand;
+    hostDeckRef.current = hostDraw.deck;
+    guestDeckRef.current = guestDraw.deck;
     const constraint = drawRandomLaneConstraint();
     const terrains: Terrain[] = [
       { id: 'left_lane', name: '左翼陣線', weight: 1, icon: 'town', color: '#64748b', description: '常規陣線，倍率 ×1。' },

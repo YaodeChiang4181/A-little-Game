@@ -3,8 +3,36 @@
  * 核心型別定義 - 嚴格 TypeScript 規格
  */
 
-// 戰術姿態宣告
-export type Stance = 'ODD' | 'EVEN';
+// 三態戰術宣告；保留 Stance 名稱供既有元件漸進遷移。
+export type StanceType = 'CHARGE' | 'PIERCE' | 'DEFEND' | 'ODD' | 'EVEN';
+export type Stance = StanceType;
+
+export type TurnPhase =
+  | 'STANCE_SELECT'
+  | 'PHASE1_FLANKS'
+  | 'PHASE1_REVEAL'
+  | 'PHASE2_CENTER'
+  | 'PHASE2_REVEAL';
+
+export type FlankTerrainId =
+  | 'muddy'
+  | 'resonance'
+  | 'meat_grinder'
+  | 'vanguard'
+  | 'fortress'
+  | 'mirror'
+  | 'siphon'
+  | 'wasteland';
+
+export interface FlankTerrain {
+  id: FlankTerrainId;
+  name: string;
+  badge: string;
+  description: string;
+  color: string;
+  icon: string;
+  weight: 1;
+}
 
 // 特性觸發時機
 export type TraitTrigger = 'ON_REVEAL' | 'PASSIVE' | 'ON_LOSE';
@@ -97,6 +125,8 @@ export interface SingleLaneRecord {
     text: string;
     traitName: string;
   }[];
+  terrain?: Terrain | FlankTerrain;
+  terrainLogs?: string[];
 }
 
 // 單回合完整結算結果
@@ -106,6 +136,18 @@ export interface RoundResolutionResult {
   lanes: SingleLaneRecord[];
   playerStance: Stance;
   enemyStance: Stance;
+  playerChargeStackBefore?: 0 | 1;
+  enemyChargeStackBefore?: 0 | 1;
+  playerChargeStackAfter?: 0 | 1;
+  enemyChargeStackAfter?: 0 | 1;
+  playerDiscard?: Card;
+  enemyDiscard?: Card;
+  playerDiscardPile?: Card[];
+  enemyDiscardPile?: Card[];
+  flankMargin?: number;
+  playerEnvironmentalDamage?: number;
+  enemyEnvironmentalDamage?: number;
+  terrainLogs?: string[];
   playerTotalScore: number;
   enemyTotalScore: number;
   winner: 'player' | 'enemy' | 'tie';
@@ -132,8 +174,8 @@ export interface RoundResolutionResult {
   // 向後相容欄位 (供過渡動畫使用)
   battles?: SingleBattleRecord[];
   damage_to?: 'player' | 'enemy';
-  player_role?: 'ODD' | 'EVEN';
-  enemy_role?: 'EVEN' | 'ODD';
+  player_role?: Stance;
+  enemy_role?: Stance;
   total_score?: number;
   player_hp?: number;
   enemy_hp?: number;

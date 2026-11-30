@@ -31,6 +31,34 @@ export const HAND_DRAW_SIZE = 3;
 export const DEPLOY_SIZE = 3;
 
 /**
+ * Draw a complete hand, reshuffling the deck's original card pool whenever
+ * the remaining pile runs out. A card can only appear once in a single hand.
+ */
+export function drawFromCyclingDeck(
+  remainingDeck: Card[],
+  count: number,
+  recyclePool: Card[]
+): { hand: Card[]; deck: Card[] } {
+  let deck = [...remainingDeck];
+  const hand: Card[] = [];
+  const selectedIds = new Set<string>();
+
+  while (hand.length < count) {
+    if (deck.length === 0) {
+      deck = shuffleDeck(recyclePool.filter(card => !selectedIds.has(card.id)));
+      if (deck.length === 0) break;
+    }
+    const nextCard = deck.shift()!;
+    if (!selectedIds.has(nextCard.id)) {
+      hand.push(nextCard);
+      selectedIds.add(nextCard.id);
+    }
+  }
+
+  return { hand, deck };
+}
+
+/**
  * 從指定角色池隨機抽取 N 張手牌
  */
 export function drawHand(count: number = HAND_DRAW_SIZE, pool: Card[] = []): Card[] {
@@ -47,6 +75,8 @@ export interface GameSession {
   enemyAtk: number;
   playerDeck: Card[];           // 牌庫剩餘卡牌
   enemyDeck: Card[];            // 敵方牌庫剩餘卡牌
+  playerDeckPool: Card[];       // 牌庫循環時重新洗入的完整卡池
+  enemyDeckPool: Card[];
   playerHand: Card[];           // 本回合手牌 (固定 3 張)
   enemyHand: Card[];            // 敵方手牌 (固定 3 張)
   currentConstraint: LaneConstraint;
@@ -66,11 +96,8 @@ export function initGameSession(playerHp: number = 3, enemyHp: number = 3): Game
   const fullPlayerDeck = buildPlayerBattleDeck();
   const fullEnemyDeck = buildEnemyBattleDeck();
 
-  const playerHand = fullPlayerDeck.slice(0, 3);
-  const playerDeck = fullPlayerDeck.slice(3);
-
-  const enemyHand = fullEnemyDeck.slice(0, 3);
-  const enemyDeck = fullEnemyDeck.slice(3);
+  const playerDraw = drawFromCyclingDeck([], HAND_DRAW_SIZE, fullPlayerDeck);
+  const enemyDraw = drawFromCyclingDeck([], HAND_DRAW_SIZE, fullEnemyDeck);
 
   const currentConstraint = drawRandomLaneConstraint();
 
@@ -81,10 +108,12 @@ export function initGameSession(playerHp: number = 3, enemyHp: number = 3): Game
     enemyHp,
     playerAtk: 1,
     enemyAtk: 1,
-    playerDeck,
-    enemyDeck,
-    playerHand,
-    enemyHand,
+    playerDeck: playerDraw.deck,
+    enemyDeck: enemyDraw.deck,
+    playerDeckPool: fullPlayerDeck,
+    enemyDeckPool: fullEnemyDeck,
+    playerHand: playerDraw.hand,
+    enemyHand: enemyDraw.hand,
     currentConstraint,
     roundHistory: []
   };
@@ -133,11 +162,8 @@ export function resolveTurn(
 
   // 3. 若未結束且回合 < 5，推進回合並發牌
   if (!result.gameOver && session.roundNumber < 5) {
-    const nextPlayerHand = session.playerDeck.slice(0, 3);
-    const nextPlayerDeck = session.playerDeck.slice(3);
-
-    const nextEnemyHand = session.enemyDeck.slice(0, 3);
-    const nextEnemyDeck = session.enemyDeck.slice(3);
+    const nextPlayerDraw = drawFromCyclingDeck(session.playerDeck, HAND_DRAW_SIZE, session.playerDeckPool);
+    const nextEnemyDraw = drawFromCyclingDeck(session.enemyDeck, HAND_DRAW_SIZE, session.enemyDeckPool);
 
     const nextConstraint = drawRandomLaneConstraint();
 
@@ -154,10 +180,12 @@ export function resolveTurn(
       enemyHp: result.enemyHpAfter,
       playerAtk: result.playerAtkAfter,
       enemyAtk: result.enemyAtkAfter,
-      playerDeck: nextPlayerDeck,
-      enemyDeck: nextEnemyDeck,
-      playerHand: nextPlayerHand,
-      enemyHand: nextEnemyHand,
+      playerDeck: nextPlayerDraw.deck,
+      enemyDeck: nextEnemyDraw.deck,
+      playerDeckPool: session.playerDeckPool,
+      enemyDeckPool: session.enemyDeckPool,
+      playerHand: nextPlayerDraw.hand,
+      enemyHand: nextEnemyDraw.hand,
       currentConstraint: nextConstraint,
       roundHistory: [...session.roundHistory, currentHistoryEntry]
     };
