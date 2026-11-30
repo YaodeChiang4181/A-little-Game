@@ -474,7 +474,17 @@ export default function App() {
   }, [resolveStep, pendingResult]);
 
   // 16x16 點陣像素心之容器
-  const renderHearts = (hp: number, size: number = 18) => {
+  const renderHearts = (hp: number, max: number = 5, size: number = 16) => {
+    if (max > 3 || hp > 3) {
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+          <PixelHeart filled={hp > 0} size={size} />
+          <span style={{ color: hp > 0 ? '#ef4444' : '#64748b', fontWeight: 'bold', fontSize: `${Math.max(11, size - 3)}px` }}>
+            ×{hp}
+          </span>
+        </span>
+      );
+    }
     return Array.from({ length: 3 }).map((_, i) => (
       <span key={i} style={{ display: 'inline-flex', marginRight: '3px' }}>
         <PixelHeart filled={i < hp} size={size} />

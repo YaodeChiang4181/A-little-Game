@@ -2564,3 +2564,36 @@ body {
 .card:hover {
   z-index: 100 !important;
 }
+
+/* ================= 16-bit 硬派像素風捲軸 ================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #64748b #0b1120;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1120;
+  border-left: 1px solid #334155;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #475569;
+  border: 1px solid #94a3b8;
+  border-radius: 0px !important;
+  box-shadow: inset -1px -1px 0px #1e293b, inset 1px 1px 0px #cbd5e1;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #fbbf24;
+  border-color: #fef08a;
+  box-shadow: inset -1px -1px 0px #b45309, inset 1px 1px 0px #fef9c3;
+}
+
+::-webkit-scrollbar-corner {
+  background: #0b1120;
+}
