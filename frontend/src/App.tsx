@@ -983,19 +983,21 @@ export default function App() {
                 const isLaneCurrent = resolveStep === laneIdx;
                 const isViolated = Boolean(pCard && laneIdx === 1 && currentConstraint && !currentConstraint.check(pCard));
                 const aiFlankCard = phase === 'PHASE2_CENTER' && preparedAi && (laneIdx === 0 ? preparedAi.enemyFlanks[0] : laneIdx === 2 ? preparedAi.enemyFlanks[1] : null);
+                const midColor = currentConstraint?.color || '#fbbf24';
 
                 return (
                   <div
                     key={laneIdx}
                     className={`field-slot ${laneIdx === 1 ? 'core-lane' : ''}`}
                     style={{
-                      border: laneIdx === 1 ? '2px solid #fbbf24' : '1px solid #334155',
+                      '--lane-color': midColor,
+                      border: laneIdx === 1 ? `2px solid ${midColor}` : '1px solid #334155',
                       background: laneIdx === 1 ? 'rgba(24, 24, 27, 0.7)' : 'rgba(9, 13, 22, 0.7)',
                       opacity: phase === 'PHASE2_CENTER' && laneIdx !== 1 ? 0.62 : 1,
                       transform: phase === 'PHASE2_CENTER' && laneIdx === 1 ? 'scale(1.08)' : undefined,
                       zIndex: phase === 'PHASE2_CENTER' && laneIdx === 1 ? 3 : 1,
                       position: 'relative'
-                    }}
+                    } as React.CSSProperties}
                   >
                     {/* 戰場路名與倍率標籤 */}
                     <TerrainBanner
