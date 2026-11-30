@@ -812,7 +812,6 @@ export default function App() {
                       border: '1px solid #f97316'
                     }}
                   >
-                    <PixelFlame size={13} />
                     [ 已蓄力 · 下次 3 傷 ]
                   </span>
                 ) : (
@@ -1149,7 +1148,6 @@ export default function App() {
                       border: '1px solid #f97316'
                     }}
                   >
-                    <PixelFlame size={13} />
                     [ 已蓄力 · 下次 3 傷 ]
                   </span>
                 ) : (

@@ -786,7 +786,7 @@ export const OnlineMatchView: React.FC<OnlineMatchViewProps> = ({
           </div>
           <div className="hp-bar">{renderHearts(myHp)}</div>
           <div style={{ fontSize: '11px', color: myAtk > 1 ? '#fde047' : '#94a3b8', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {myAtk > 1 ? <><PixelFlame size={13} /> [ 已蓄力 · 下次 3 傷 ]</> : '[ 常態 · 未蓄力 ]'}
+            {myAtk > 1 ? <> [ 已蓄力 · 下次 3 傷 ]</> : '[ 常態 · 未蓄力 ]'}
           </div>
         </div>
 

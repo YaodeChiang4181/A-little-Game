@@ -520,7 +520,6 @@ export const PixelTerrainSigil: React.FC<{
 };
 
 /**
- * 16x16 像素蓄力火焰 (Pixel Flame)
  * 用於顯示「已蓄力（下次 3 傷）」狀態
  */
 export const PixelFlame: React.FC<PixelIconProps> = ({
