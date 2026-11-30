@@ -347,6 +347,7 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
   };
 
   const deployedCount = deployment.filter(c => c !== null).length;
+  const midColor = state.currentSession?.currentConstraint?.color || '#fbbf24';
   const isDeployReady = phase === 'STANCE_SELECT' ? true : phase === 'PHASE1_FLANKS'
     ? Boolean(deployment[0] && deployment[2]) : Boolean(deployment[0] && deployment[1] && deployment[2] && playerDiscard);
   const currentTerrains = [0, 1, 2].map(index => ({
@@ -696,20 +697,23 @@ export const TowerView: React.FC<TowerViewProps> = ({ initialState, onExit, onRe
                 return (
                   <div key={i} className={`field-slot ${i === 1 ? 'core-lane' : ''}`}
                     style={{
-                      borderColor: i === 1 ? terrain.color : undefined,
-                      boxShadow: i === 1 ? `0 0 12px ${terrain.color}33` : undefined,
+                      borderColor: i === 1 ? midColor : undefined,
+                      boxShadow: i === 1 ? `0 0 12px ${midColor}33` : undefined,
                       opacity: phase === 'PHASE2_CENTER' && i !== 1 ? 0.62 : 1,
                       transform: phase === 'PHASE2_CENTER' && i === 1 ? 'scale(1.08)' : undefined,
                       zIndex: phase === 'PHASE2_CENTER' && i === 1 ? 3 : 1,
                       position: 'relative',
-                      '--lane-color': terrain.color,
+                      overflow: 'visible',
+                      '--lane-color': i === 1 ? midColor : terrain.color,
                     } as React.CSSProperties}
                   >
 
                     {/* 動態戰場環境橫幅 */}
                     <TerrainBanner
-                      terrain={terrain}
+                      terrain={i === 1 ? undefined : terrain}
                       index={i}
+                      multiplier={i === 1 ? 2 : 1}
+                      constraint={i === 1 ? state.currentSession?.currentConstraint : undefined}
                       isSelected={inspectedTerrainIndex === i}
                       onSelect={() => setInspectedTerrainIndex(prev => (prev === i ? null : i))}
                     />
