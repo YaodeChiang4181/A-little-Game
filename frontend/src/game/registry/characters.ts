@@ -49,6 +49,7 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/Pink_Alien.gif' },
     themeColor: '#ad06a2ff',
     lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
+    isShopExclusive: true,
     trait: {
       id: 'trapper_snare',
       name: '牽制泥沼',
@@ -66,6 +67,16 @@ export const STANDARD_CARDS: Card[] = [
         return null;
       }
     }
+  },
+  {
+    id: 'Horse_Leon',
+    name: '戰馬里昂',
+    base_level: 1,
+    level: 1,
+    has_trait: false,
+    avatar: { type: 'image', src: '/avatars/Horse.gif' },
+    themeColor: '#ca3850ff',
+    lore: '在為王國奔波大半個戰場後，主教為牠賜名里昂，至今仍可看到牠在草地馳騁的身影',
   },
   {
     id: 'infantry_a',
@@ -145,10 +156,20 @@ export const STANDARD_CARDS: Card[] = [
     }
   },
   {
+    id: 'slime_a',
+    name: '綠色史萊姆',
+    base_level: 2,
+    has_trait: false,
+    avatar: { type: 'image', src: '/avatars/Slime.gif' },
+    themeColor: '#26cd3aff',
+    lore: '是煉金術士在製作魔藥時最好的夥伴，會吐出平常消化獵物所用的酸性黏液',
+  },
+  {
     id: 'rapper_music_b',
     name: '饒舌小子',
     base_level: 2,
     level: 2,
+    isShopExclusive: true,
     has_trait: false,
     avatar: { type: 'image', src: '/avatars/Rapper.gif' },
     themeColor: '#d96caeff',
@@ -205,6 +226,16 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/Tower.gif' },
     themeColor: '#949095ff',
     lore: '巍峨屹立的要塞，裡面有點陰冷潮濕，但總在那裏提供讓人安心的保護'
+  },
+  {
+    id: 'Tauren',
+    name: '盲眼牛頭',
+    base_level: 3,
+    has_trait: false,
+    avatar: { type: 'image', src: '/avatars/Tauren.gif' },
+    themeColor: '#ca8d47ff',
+    isShopExclusive: true,
+    lore: '脾氣暴躁的牛頭人，據說有次因為胡亂衝撞傷到眼睛，後來要發脾氣時都會先蒙眼',
   },
   {
     id: 'catapult_siege',

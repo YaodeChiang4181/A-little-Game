@@ -115,6 +115,11 @@ npm run dev
 ## 📝 更新日誌 (Changelog)
 
 * **2026-11-30**：
+  * **兩階段三態博弈規則重構與本地化收尾**：
+    * **核心狀態機與結算完善 (`engine.ts`, `gameService.ts`, `aiAgent.ts`)**：完成戰前三態宣告（`CHARGE` 蓄力攻擊 / `PIERCE` 破防攻擊 / `DEFEND` 防禦）、4 張手牌兩階段出牌（Phase 1 左右側翼 15 秒 ➔ Phase 2 中路核心 8 秒並公開棄牌）與 8 種左右戰場詞綴整合；補齊 `resolveStagedRound` 之 `battles` 戰報映射與繁體中文終局仲裁文字，確保「一命通關」與「雲端連機」逐格動畫正常運作；於 `FlankSummary` 新增左右翼單路分差欄位。
+    * **像素視覺回饋與本地化 (`PixelIcons.tsx`, `App.tsx`, `TowerView.tsx`, `OnlineMatchView.tsx`, `terrains.ts`)**：新增 6 種側翼地形專屬像素圖徽；全模式 HUD 實裝「已蓄力 · 下次 3 傷」、中文化姿態與階段名稱（消除英文列舉外露）、Phase 2 左右路 `[ 淨勝 +X ]` 動態徽章、跨回合公開棄牌追蹤、`App.tsx` 戰場橫幅點擊情報橫條與新版新手教學頁面；並修復 Phase 2 撤回中路手牌時未同步還原已棄置手牌的互動缺陷。
+
+* **2026-11-30**：
   * **牌庫耗盡後循環洗牌**：戰術對決與爬塔共用的單人牌局，以及雲端連機房主發牌流程，在剩餘牌不足時會從該局原始牌組重新洗牌補足；抽牌時避免同一手牌出現重複卡牌，牌組卡牌組成與對手各自隔離。每局既有回合上限與出牌流程維持不變。
   * **三模式兩階段規則同步**：以 4 張手牌進行左右路兩張、再選中路一張並公開棄一張；加入戰前三態、8 種左右地形詞綴、共用階段結算與循環抽牌。戰術對決、爬塔及連機統一使用該流程，連機採房主權威結算並按階段揭露資訊。
 
@@ -259,10 +264,6 @@ npm run dev
     * **OnlineMatchView / TowerView**：修補 `pendingResult.battles`、`player_hp`、`enemy_hp` 可能為 `undefined` 的安全保護與防禦；修正 `resolveTurn` 姿態宣告參數相容；修補卡牌排列 `sort` 比較子之可選屬性型別安全。
     * **types.ts / gameService.ts / towerEngine.ts**：在 `Terrain` 介面補齊相容鉤子函式（`modifyScore`、`onClashWin`）；移除無效的 `LC` 匯入；補齊 `towerEngine` 中 `GameSession` 缺失的戰局欄位（`playerAtk`, `enemyAtk`, `currentConstraint`, `roundHistory`）。
 
-* **2026-11-30**：
-  * **兩階段三態博弈規則重構與本地化收尾**：
-    * **核心狀態機與結算完善 (`engine.ts`, `gameService.ts`, `aiAgent.ts`)**：完成戰前三態宣告（`CHARGE` 蓄力攻擊 / `PIERCE` 破防攻擊 / `DEFEND` 防禦）、4 張手牌兩階段出牌（Phase 1 左右側翼 15 秒 ➔ Phase 2 中路核心 8 秒並公開棄牌）與 8 種左右戰場詞綴整合；補齊 `resolveStagedRound` 之 `battles` 戰報映射與繁體中文終局仲裁文字，確保「一命通關」與「雲端連機」逐格動畫正常運作；於 `FlankSummary` 新增左右翼單路分差欄位。
-    * **像素視覺回饋與本地化 (`PixelIcons.tsx`, `App.tsx`, `TowerView.tsx`, `OnlineMatchView.tsx`, `terrains.ts`)**：新增 `PixelFlame` 像素火焰圖示與 6 種側翼地形專屬像素圖徽；全模式 HUD 實裝「已蓄力 · 下次 3 傷」火焰狀態標籤、中文化姿態與階段名稱（消除英文列舉外露）、Phase 2 左右路 `[ 淨勝 +X ]` 動態徽章、跨回合公開棄牌追蹤、`App.tsx` 戰場橫幅點擊情報橫條與新版新手教學頁面；並修復 Phase 2 撤回中路手牌時未同步還原已棄置手牌的互動缺陷。
 
 * **2026-10-30**：
   * **戰場 Tooltip 碰撞穿透與跑板問題徹底根治**：
