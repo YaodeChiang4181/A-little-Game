@@ -649,20 +649,23 @@ body {
   transform: none !important;
 }
 
+/* 第 2 張（中左）：略向左偏移，避免右側超出 */
 .battle-layout .hand-grid .card:nth-child(2) .card-trait-tooltip,
 .tower-hand-grid .card:nth-child(2) .card-trait-tooltip {
-  left: -40px !important;
+  left: -55px !important;
   right: auto !important;
   transform: none !important;
 }
 
+/* 第 3 張（中右）：貼齊第 3 張自身右緣（right: 0）向左展開，完全不碰觸右側捲軸 */
 .battle-layout .hand-grid .card:nth-child(3) .card-trait-tooltip,
 .tower-hand-grid .card:nth-child(3) .card-trait-tooltip {
   left: auto !important;
-  right: -40px !important;
+  right: 0 !important;
   transform: none !important;
 }
 
+/* 第 4 張（最右）：貼齊第 4 張右緣，向左展開 */
 .battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
 .tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
   left: auto !important;

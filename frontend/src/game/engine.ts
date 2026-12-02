@@ -433,11 +433,31 @@ function terrainCardStrength(card: Card, opponent: Card, _laneIndex: 0 | 2, terr
   const raw = cardLevel(card);
   if (terrain.id === 'wasteland') return raw;
   let strength: number = terrain.id === 'mirror' ? Math.min(raw, cardLevel(opponent)) : raw;
+
   if (card.trait?.id === 'scout_flank') strength += 1;
   if (card.trait?.id === 'Dark knight' && cardLevel(opponent) > raw) strength += 1;
-  if (opponent.trait?.id === 'trapper_snare') strength = Math.max(0, strength - 1);
+
+  // 【反擊】：遇到對手的負面效果（如牽制泥沼 trapper_snare）時，不扣分反而 +1
+  if (opponent.trait?.id === 'trapper_snare') {
+    if (card.trait?.id === 'counter_strike') {
+      strength += 1;
+    } else {
+      strength = Math.max(0, strength - 1);
+    }
+  }
+
   if (terrain.id === 'muddy' && raw !== 1) strength = Math.floor(strength / 2);
   if (terrain.id === 'vanguard' && raw <= 2) strength += 2;
+
+  // 【輕盈】：獲得場地正向戰力增益（先鋒營地 +2 或 鏡像迷宮變強）後，額外 +1 戰力
+  const gainedTerrainBuff =
+    (terrain.id === 'vanguard' && raw <= 2) ||
+    (terrain.id === 'mirror' && cardLevel(opponent) > raw);
+
+  if (card.trait?.id === 'nimble_stride' && gainedTerrainBuff) {
+    strength += 1;
+  }
+
   return strength;
 }
 
@@ -534,6 +554,8 @@ export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResu
     const eInvalid = i === 1 && !input.laneConstraint.check(eCard);
     let pLevel = pInvalid ? 0 : cardLevel(pCard);
     let eLevel = eInvalid ? 0 : cardLevel(eCard);
+    const logs: SingleLaneRecord['traitsTriggered'] = [];
+
     if (i === 0 || i === 2) {
       const fi = i === 0 ? 0 : 1;
       const terrain = input.flankTerrains[fi];
@@ -543,22 +565,46 @@ export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResu
       if (terrain.id === 'fortress') {
         const pWins = pLevel > eLevel;
         const eWins = eLevel > pLevel;
-        if (cardLevel(pCard) === 4 && pWins) pLevel += 1;
-        if (cardLevel(eCard) === 4 && eWins) eLevel += 1;
+        if (cardLevel(pCard) === 4 && pWins) {
+          pLevel += 1;
+          if (pCard.trait?.id === 'nimble_stride') pLevel += 1;
+        }
+        if (cardLevel(eCard) === 4 && eWins) {
+          eLevel += 1;
+          if (eCard.trait?.id === 'nimble_stride') eLevel += 1;
+        }
       }
     } else {
       if (!pInvalid && pCard.trait?.id === 'assassin_core') pLevel += 1;
       if (!eInvalid && eCard.trait?.id === 'assassin_core') eLevel += 1;
       pLevel += siphonP;
       eLevel += siphonE;
-      if (!pInvalid && eCard.trait?.id === 'trapper_snare') pLevel = Math.max(0, pLevel - 1);
-      if (!eInvalid && pCard.trait?.id === 'trapper_snare') eLevel = Math.max(0, eLevel - 1);
+
+      // 牽制泥沼 vs 【反擊】
+      if (!pInvalid && eCard.trait?.id === 'trapper_snare') {
+        if (pCard.trait?.id === 'counter_strike') {
+          pLevel += 1;
+          logs.push({ side: 'player', traitName: '逆境反擊', text: '反制敵方負面效果，戰力反增 +1！' });
+        } else {
+          pLevel = Math.max(0, pLevel - 1);
+        }
+      }
+      if (!eInvalid && pCard.trait?.id === 'trapper_snare') {
+        if (eCard.trait?.id === 'counter_strike') {
+          eLevel += 1;
+          logs.push({ side: 'enemy', traitName: '逆境反擊', text: '反制敵方負面效果，戰力反增 +1！' });
+        } else {
+          eLevel = Math.max(0, eLevel - 1);
+        }
+      }
+
       if (!pInvalid && pCard.trait?.id === 'Dark knight' && cardLevel(eCard) > cardLevel(pCard)) pLevel += 1;
       if (!eInvalid && eCard.trait?.id === 'Dark knight' && cardLevel(pCard) > cardLevel(eCard)) eLevel += 1;
     }
-    const logs: SingleLaneRecord['traitsTriggered'] = [];
+
     if (i === 1 && pInvalid) logs.push({ side: 'player', traitName: input.laneConstraint.name, text: '不符合中路限制，戰力歸 0。' });
     if (i === 1 && eInvalid) logs.push({ side: 'enemy', traitName: input.laneConstraint.name, text: '不符合中路限制，戰力歸 0。' });
+
     lanes.push({
       laneIndex: i, multiplier: mult, playerCard: pCard, enemyCard: eCard,
       playerRawLevel: cardLevel(pCard), enemyRawLevel: cardLevel(eCard),

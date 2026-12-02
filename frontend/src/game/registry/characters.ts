@@ -73,10 +73,21 @@ export const STANDARD_CARDS: Card[] = [
     name: '戰馬里昂',
     base_level: 1,
     level: 1,
-    has_trait: false,
+    has_trait: true,
     avatar: { type: 'image', src: '/avatars/Horse.gif' },
     themeColor: '#ca3850ff',
     lore: '在為王國奔波大半個戰場後，主教為牠賜名里昂，至今仍可看到牠在草地馳騁的身影',
+    trait: {
+      id: 'nimble_stride',
+      name: '身輕如燕',
+      badge: '輕盈',
+      trigger: 'ON_REVEAL',
+      description: '於左右兩翼開牌時，若獲得任何戰場地形的正向戰力增益，額外再 +1 戰力。',
+      execute: () => {
+        // 場地增益結算主要在 engine.ts 判斷地形戰力變化後觸發
+        return null;
+      }
+    }
   },
   {
     id: 'infantry_a',
@@ -93,10 +104,28 @@ export const STANDARD_CARDS: Card[] = [
     name: '獨眼衛兵',
     base_level: 1,
     level: 1,
-    has_trait: false,
+    has_trait: true,
     avatar: { type: 'image', src: '/avatars/Solider-a.gif' },
     themeColor: '#78909c',
-    lore: '受過嚴格軍陣操練的獨眼衛兵，非常熱愛訓練，啞鈴彷彿已經成為生活的一部分'
+    lore: '受過嚴格軍陣操練的獨眼衛兵，非常熱愛訓練，啞鈴彷彿已經成為生活的一部分',
+    trait: {
+      id: 'counter_strike',
+      name: '逆境反擊',
+      badge: '反擊',
+      trigger: 'ON_REVEAL',
+      description: '開牌時，若受到對位敵方負面特性影響，戰力反而 +1（抵銷負面並額外提升）。',
+      execute: (ctx) => {
+        const oppCard = ctx.oppCards[ctx.laneIndex];
+        // 偵測對位敵軍是否擁有負面削弱特性（如牽制泥沼 trapper_snare）
+        if (oppCard?.trait?.id === 'trapper_snare') {
+          return {
+            selfEffectiveLevelModifier: 2, // +1 抵銷原本的 -1，再 +1 達成「戰力反而加一」
+            popupText: '[ 逆境反擊 ] 借力使力，戰力反增 +1！'
+          };
+        }
+        return null;
+      }
+    }
   },
 
   // -----------------------------------------------------------------------
@@ -129,6 +158,7 @@ export const STANDARD_CARDS: Card[] = [
       }
     }
   },
+
   {
     id: 'duelist_assassin',
     name: '核心刺客',
@@ -155,6 +185,7 @@ export const STANDARD_CARDS: Card[] = [
       }
     }
   },
+
   {
     id: 'slime_a',
     name: '綠色史萊姆',
@@ -164,6 +195,7 @@ export const STANDARD_CARDS: Card[] = [
     themeColor: '#26cd3aff',
     lore: '是煉金術士在製作魔藥時最好的夥伴，會吐出平常消化獵物所用的酸性黏液',
   },
+
   {
     id: 'rapper_music_b',
     name: '饒舌小子',
@@ -175,6 +207,7 @@ export const STANDARD_CARDS: Card[] = [
     themeColor: '#d96caeff',
     lore: '因為有著明星夢所以找了網上的免費伴奏，天天用手機錄音練習。'
   },
+
   {
     id: 'infantry_b',
     name: '輕裝戰士',
@@ -185,6 +218,7 @@ export const STANDARD_CARDS: Card[] = [
     themeColor: '#c0720dff',
     lore: '步兵在經歷了幾場小戰役後，開始戴上自製的裝備。雖然看起來很簡陋，但他堅持有用'
   },
+
   {
     id: 'Blue_Alien',
     name: '外星探員',
