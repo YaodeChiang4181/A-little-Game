@@ -45,7 +45,7 @@ export const LANE_CONSTRAINTS: LaneConstraint[] = [
     name: '精銳衝鋒令',
     badge: '精銳',
     color: '#f59e0b',
-    description: '中路禁令：僅限 LV.2 以上精銳卡牌生效；LV.1 輕裝雜兵戰力視為 0。',
+    description: '中路禁令：僅限 LV.2、LV.3 精銳卡牌生效；LV.1 輕裝雜兵戰力視為 0。',
     check: (card: Card) => card.base_level === 2 || card.base_level === 3
   },
 
