@@ -1,0 +1,84 @@
+廢棄角色1：太過突兀
+{
+    id: 'Pink_Alien',
+    name: '外星來客',
+    base_level: 1,
+    level: 1,
+    has_trait: true,
+    avatar: { type: 'image', src: '/avatars/Pink_Alien.gif' },
+    themeColor: '#ad06a2ff',
+    lore: '神秘的外星來客，似乎並不能用地球的語言與其溝通',
+    isShopExclusive: true,
+    trait: {
+      id: 'trapper_snare',
+      name: '牽制泥沼',
+      badge: '牽制',
+      trigger: 'ON_REVEAL',
+      description: '開牌時，對位之敵方卡牌有效戰力 -1（最低為 0）。',
+      execute: (ctx) => {
+        const oppCard = ctx.oppCards[ctx.laneIndex];
+        if (oppCard) {
+          return {
+            enemyEffectiveLevelModifier: -1,
+            popupText: '[ 牽制 SNARE ] 削弱正對面敵軍 -1！'
+          };
+        }
+        return null;
+      }
+    }
+  },
+  
+  廢棄角色2：太過突兀^2
+  {
+    id: 'Blue_Alien',
+    name: '外星探員',
+    base_level: 2,
+    level: 2,
+    has_trait: true,
+    avatar: { type: 'image', src: '/avatars/Blue_Alien.gif' },
+    themeColor: '#046697ff',
+    lore: '神秘的外星來客，在地球多待幾年後可以進行簡單溝通，才發現其實是個有趣的人',
+    isShopExclusive: true,
+    trait: {
+      id: 'trapper_snare',
+      name: '牽制泥沼',
+      badge: '牽制',
+      trigger: 'ON_REVEAL',
+      description: '開牌時，對位之敵方卡牌有效戰力 -1（最低為 0）。',
+      execute: (ctx) => {
+        const oppCard = ctx.oppCards[ctx.laneIndex];
+        if (oppCard) {
+          return {
+            enemyEffectiveLevelModifier: -1,
+            popupText: '[ 牽制 SNARE ] 削弱正對面敵軍 -1！'
+          };
+        }
+        return null;
+      }
+    }
+  },
+
+廢棄角色3：不符基調
+  {
+    id: 'rapper_music_b',
+    name: '饒舌小子',
+    base_level: 2,
+    level: 2,
+    isShopExclusive: true,
+    has_trait: false,
+    avatar: { type: 'image', src: '/avatars/Rapper.gif' },
+    themeColor: '#d96caeff',
+    lore: '因為有著明星夢所以找了網上的免費伴奏，天天用手機錄音練習。'
+  },
+
+廢棄角色4：神話不屬基調
+  {
+    id: 'Tauren',
+    name: '盲眼牛頭',
+    base_level: 3,
+    has_trait: false,
+    avatar: { type: 'image', src: '/avatars/Tauren.gif' },
+    themeColor: '#ca8d47ff',
+    isShopExclusive: true,
+    lore: '脾氣暴躁的牛頭人，據說有次因為胡亂衝撞傷到眼睛，後來要發脾氣時都會先蒙眼',
+  },
