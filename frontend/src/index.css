@@ -583,11 +583,33 @@ body {
     background: rgba(15, 23, 42, 0.95);
   }
 
-  .battle-layout .hand-grid>.card {
+  /* 電腦版手牌區 4 欄並排 */
+  .battle-layout .hand-grid,
+  .tower-hand-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .battle-layout .hand-grid>.card,
+  .tower-hand-grid .card {
     width: 100%;
     min-width: 0;
     height: auto;
-    aspect-ratio: 90 / 130;
+    aspect-ratio: auto !important;
+    padding: 6px 3px !important;
+    min-height: 106px !important;
+  }
+
+  .battle-layout .hand-grid .card-name,
+  .tower-hand-grid .card-name {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+
+  .battle-layout .hand-grid .card-level,
+  .tower-hand-grid .card-level {
+    font-size: 10px !important;
   }
 
   .battle-layout .battleground {
@@ -611,103 +633,41 @@ body {
   .battle-layout .field-slot {
     min-width: 0;
   }
+}
 
-  .battle-layout .hand-grid .card,
-  .tower-hand-grid .card {
-    padding: 6px 3px !important;
-    min-height: 108px !important;
-  }
+/* ================= 統一 4 張並排手牌的 Tooltip 方向（全裝置通用） ================= */
+.battle-layout .hand-grid .card-trait-tooltip,
+.tower-hand-grid .card-trait-tooltip {
+  max-width: min(240px, calc(100vw - 48px)) !important;
+  box-sizing: border-box !important;
+}
 
-  .battle-layout .hand-grid .card-name,
-  .tower-hand-grid .card-name {
-    font-size: 11px !important;
-    line-height: 1.2 !important;
-  }
+.battle-layout .hand-grid .card:nth-child(1) .card-trait-tooltip,
+.tower-hand-grid .card:nth-child(1) .card-trait-tooltip {
+  left: 0 !important;
+  right: auto !important;
+  transform: none !important;
+}
 
-  .battle-layout .hand-grid .card-level,
-  .tower-hand-grid .card-level {
-    font-size: 10px !important;
-  }
+.battle-layout .hand-grid .card:nth-child(2) .card-trait-tooltip,
+.tower-hand-grid .card:nth-child(2) .card-trait-tooltip {
+  left: -40px !important;
+  right: auto !important;
+  transform: none !important;
+}
 
-  .battle-layout .hand-grid .card-trait-tooltip,
-  .tower-hand-grid .card-trait-tooltip {
-    max-width: min(240px, calc(100vw - 48px)) !important;
-    box-sizing: border-box !important;
-  }
+.battle-layout .hand-grid .card:nth-child(3) .card-trait-tooltip,
+.tower-hand-grid .card:nth-child(3) .card-trait-tooltip {
+  left: auto !important;
+  right: -40px !important;
+  transform: none !important;
+}
 
-  /* 統一 4 張並排手牌的 Tooltip 方向（全裝置通用，不超出左右邊界） */
-  .battle-layout .hand-grid .card-trait-tooltip,
-  .tower-hand-grid .card-trait-tooltip {
-    max-width: min(240px, calc(100vw - 48px)) !important;
-    box-sizing: border-box !important;
-  }
-
-  /* 第 1 張（最左）：貼齊左緣向右展開 */
-  .battle-layout .hand-grid .card:nth-child(1) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(1) .card-trait-tooltip {
-    left: 0 !important;
-    right: auto !important;
-    transform: none !important;
-  }
-
-  /* 第 2 張（中左）：略向左偏移展開 */
-  .battle-layout .hand-grid .card:nth-child(2) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(2) .card-trait-tooltip {
-    left: -40px !important;
-    right: auto !important;
-    transform: none !important;
-  }
-
-  /* 第 3 張（中右）：略向右偏移展開 */
-  .battle-layout .hand-grid .card:nth-child(3) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(3) .card-trait-tooltip {
-    left: auto !important;
-    right: -40px !important;
-    transform: none !important;
-  }
-
-  /* 第 4 張（最右）：貼齊右緣向左展開 */
-  .battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
-    left: auto !important;
-    right: 0 !important;
-    transform: none !important;
-  }
-
-  /* ================= 統一 4 張並排手牌的 Tooltip 方向（全裝置通用） ================= */
-  .battle-layout .hand-grid .card-trait-tooltip,
-  .tower-hand-grid .card-trait-tooltip {
-    max-width: min(240px, calc(100vw - 48px)) !important;
-    box-sizing: border-box !important;
-  }
-
-  .battle-layout .hand-grid .card:nth-child(1) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(1) .card-trait-tooltip {
-    left: 0 !important;
-    right: auto !important;
-    transform: none !important;
-  }
-
-  .battle-layout .hand-grid .card:nth-child(2) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(2) .card-trait-tooltip {
-    left: -40px !important;
-    right: auto !important;
-    transform: none !important;
-  }
-
-  .battle-layout .hand-grid .card:nth-child(3) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(3) .card-trait-tooltip {
-    left: auto !important;
-    right: -40px !important;
-    transform: none !important;
-  }
-
-  .battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
-  .tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
-    left: auto !important;
-    right: 0 !important;
-    transform: none !important;
-  }
+.battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
+.tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
+  left: auto !important;
+  right: 0 !important;
+  transform: none !important;
 }
 
 @media (max-width: 899px) {
