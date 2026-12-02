@@ -60,7 +60,7 @@ function estimateFlankScore(
   switch (terrain.id) {
     case 'muddy':
       // Reverse the normal ranking: a lower level receives a higher score.
-      return Math.max(1, 5 - effective);
+      return baseLevel === 1 ? effective : Math.floor(effective / 2);
     case 'vanguard':
       return effective + (baseLevel <= 2 ? 2 : 0);
     case 'fortress':
@@ -70,7 +70,8 @@ function estimateFlankScore(
       // The terrain copies the opponent's base level, so preserve our stronger card.
       return 2.5 + estimateTraitBonus(card, laneIndex);
     case 'resonance':
-      return effective + (resonanceCanTrigger ? 3 : 0);
+      // Tie-breaker lane: slightly higher priority to secure advantage in case of an overall draw.
+      return effective + 0.5;
     case 'siphon':
       // The extra center point depends on winning this lane while declaring CHARGE.
       return effective + 0.5;

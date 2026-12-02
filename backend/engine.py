@@ -75,7 +75,7 @@ def constraint_allows(card: Dict[str, Any], constraint_id: str) -> bool:
         "odd_only": level % 2 == 1,
         "even_only": level % 2 == 0,
         "max_level_3": level <= 3,
-        "min_level_2": level >= 2,
+        "min_level_2": level in (2, 3),
         "no_trait_only": trait is None,
         "open_field": True,
     }.get(constraint_id, False)

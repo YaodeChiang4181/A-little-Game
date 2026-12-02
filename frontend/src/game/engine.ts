@@ -436,14 +436,9 @@ function terrainCardStrength(card: Card, opponent: Card, _laneIndex: 0 | 2, terr
   if (card.trait?.id === 'scout_flank') strength += 1;
   if (card.trait?.id === 'Dark knight' && cardLevel(opponent) > raw) strength += 1;
   if (opponent.trait?.id === 'trapper_snare') strength = Math.max(0, strength - 1);
-  if (terrain.id === 'muddy') strength = 5 - strength;
+  if (terrain.id === 'muddy' && raw !== 1) strength = Math.floor(strength / 2);
   if (terrain.id === 'vanguard' && raw <= 2) strength += 2;
   return strength;
-}
-
-function areConsecutive(deployment: Card[]): boolean {
-  const levels = deployment.map(cardLevel).sort((a, b) => a - b);
-  return levels.length === 3 && levels[1] === levels[0] + 1 && levels[2] === levels[1] + 1;
 }
 
 /** Reveal and score the two ×1 flank lanes. Center remains hidden until phase 2. */
@@ -471,9 +466,6 @@ export function calculateFlankSummary(
     const eCard = enemyFlanks[flankIndex];
     let pStrength = terrainCardStrength(pCard, eCard, laneIndex, terrain);
     let eStrength = terrainCardStrength(eCard, pCard, laneIndex, terrain);
-    if (terrain.id === 'resonance') {
-      // The full three-card sequence is unknown during phase 1; evaluated in final resolution.
-    }
     if (terrain.id === 'fortress') {
       const pWins = pStrength > eStrength;
       const eWins = eStrength > pStrength;
@@ -525,11 +517,8 @@ export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResu
     input.enemyStance,
     input.roundNumber
   );
-  const resonanceP = input.flankTerrains.some(t => t.id === 'resonance') && areConsecutive(input.playerDeployment);
-  const resonanceE = input.flankTerrains.some(t => t.id === 'resonance') && areConsecutive(input.enemyDeployment);
   const terrainLogs = [...flankSummary.terrainLogs];
-  if (resonanceP) terrainLogs.push('共鳴祭壇：我方三張牌等級連續，祭壇路 +3。');
-  if (resonanceE) terrainLogs.push('共鳴祭壇：敵方三張牌等級連續，祭壇路 +3。');
+
   const siphonP = input.flankTerrains.filter((t, i) => t.id === 'siphon' &&
     terrainCardStrength(input.playerDeployment[i === 0 ? 0 : 2], input.enemyDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) >
     terrainCardStrength(input.enemyDeployment[i === 0 ? 0 : 2], input.playerDeployment[i === 0 ? 0 : 2], i === 0 ? 0 : 2, t) && input.playerStance === 'CHARGE').length;
@@ -550,8 +539,7 @@ export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResu
       const terrain = input.flankTerrains[fi];
       pLevel = terrainCardStrength(pCard, eCard, i, terrain);
       eLevel = terrainCardStrength(eCard, pCard, i, terrain);
-      if (terrain.id === 'resonance' && resonanceP) pLevel += 3;
-      if (terrain.id === 'resonance' && resonanceE) eLevel += 3;
+
       if (terrain.id === 'fortress') {
         const pWins = pLevel > eLevel;
         const eWins = eLevel > pLevel;
@@ -585,7 +573,24 @@ export function resolveStagedRound(input: StagedRoundInput): RoundResolutionResu
   let playerTotalScore = lanes.reduce((n, lane) => n + lane.playerScore, 0);
   let enemyTotalScore = lanes.reduce((n, lane) => n + lane.enemyScore, 0);
   const flankMargin = (lanes[0].playerScore + lanes[2].playerScore) - (lanes[0].enemyScore + lanes[2].enemyScore);
-  const winner: RoundResolutionResult['winner'] = playerTotalScore > enemyTotalScore ? 'player' : enemyTotalScore > playerTotalScore ? 'enemy' : 'tie';
+  let winner: RoundResolutionResult['winner'] =
+    playerTotalScore > enemyTotalScore ? 'player' :
+      enemyTotalScore > playerTotalScore ? 'enemy' : 'tie';
+  // 協調勝利：總分平手時，若左右兩翼存在 'resonance' 戰場，該戰場積分高者獲勝
+  if (winner === 'tie') {
+    const resFlankIdx = input.flankTerrains.findIndex(t => t.id === 'resonance');
+    if (resFlankIdx !== -1) {
+      const resLaneIdx = resFlankIdx === 0 ? 0 : 2;
+      const resLane = lanes[resLaneIdx];
+      if (resLane.playerScore > resLane.enemyScore) {
+        winner = 'player';
+        terrainLogs.push('協調勝利：總分平手，我方憑藉協調戰場優勢獲勝！');
+      } else if (resLane.enemyScore > resLane.playerScore) {
+        winner = 'enemy';
+        terrainLogs.push('協調勝利：總分平手，敵方憑藉協調戰場優勢獲勝！');
+      }
+    }
+  }
   let playerHpAfter = Math.max(0, input.playerHp - flankSummary.playerEnvironmentalDamage);
   let enemyHpAfter = Math.max(0, input.enemyHp - flankSummary.enemyEnvironmentalDamage);
   let playerAtkAfter = 1;

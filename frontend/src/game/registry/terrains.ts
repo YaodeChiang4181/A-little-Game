@@ -11,17 +11,17 @@ export const FLANK_TERRAIN_POOL: FlankTerrain[] = [
   {
     id: 'muddy',
     name: '泥濘沼澤',
-    badge: '等級反轉',
-    description: '本路反轉基礎等級：1 等最強，依序為 2、3、4 等。反轉後等級用於計算本路分數。',
+    badge: '寸步難行',
+    description: '只有 Lv.1 的卡牌可以進行戰鬥，其餘卡牌戰力減少一半。',
     color: '#2e7d32',
     icon: 'swamp',
     weight: 1
   },
   {
     id: 'resonance',
-    name: '共鳴祭壇',
-    badge: '連階共鳴',
-    description: '若己方本回合三張出戰牌的基礎等級連續，本路戰力額外 +3。',
+    name: '協調勝利',
+    badge: '平手決勝',
+    description: '本局平手時，此戰場勝利方獲勝（平手則維持全局平手）',
     color: '#8b5cf6',
     icon: 'resonance',
     weight: 1
