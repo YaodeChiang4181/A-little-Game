@@ -583,12 +583,6 @@ body {
     background: rgba(15, 23, 42, 0.95);
   }
 
-  .battle-layout .hand-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px !important;
-  }
-
   .battle-layout .hand-grid>.card {
     width: 100%;
     min-width: 0;
@@ -673,6 +667,41 @@ body {
   }
 
   /* 第 4 張（最右）：貼齊右緣向左展開 */
+  .battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
+  .tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
+    left: auto !important;
+    right: 0 !important;
+    transform: none !important;
+  }
+
+  /* ================= 統一 4 張並排手牌的 Tooltip 方向（全裝置通用） ================= */
+  .battle-layout .hand-grid .card-trait-tooltip,
+  .tower-hand-grid .card-trait-tooltip {
+    max-width: min(240px, calc(100vw - 48px)) !important;
+    box-sizing: border-box !important;
+  }
+
+  .battle-layout .hand-grid .card:nth-child(1) .card-trait-tooltip,
+  .tower-hand-grid .card:nth-child(1) .card-trait-tooltip {
+    left: 0 !important;
+    right: auto !important;
+    transform: none !important;
+  }
+
+  .battle-layout .hand-grid .card:nth-child(2) .card-trait-tooltip,
+  .tower-hand-grid .card:nth-child(2) .card-trait-tooltip {
+    left: -40px !important;
+    right: auto !important;
+    transform: none !important;
+  }
+
+  .battle-layout .hand-grid .card:nth-child(3) .card-trait-tooltip,
+  .tower-hand-grid .card:nth-child(3) .card-trait-tooltip {
+    left: auto !important;
+    right: -40px !important;
+    transform: none !important;
+  }
+
   .battle-layout .hand-grid .card:nth-child(4) .card-trait-tooltip,
   .tower-hand-grid .card:nth-child(4) .card-trait-tooltip {
     left: auto !important;
@@ -1690,49 +1719,6 @@ body {
 .field-slot .slot-card-box:last-of-type .card-trait-tooltip {
   bottom: calc(100% + 6px);
   top: auto;
-}
-
-/* 2. 電腦版手牌區 (Hand Container in Side Panel) */
-/* 手牌第 1 排 (第 1、2 張)：向下開展，徹底避免覆蓋上方 HUD、玩家血量與圖鑑按鈕 */
-.hand-container>div:nth-child(1) .card-trait-tooltip,
-.hand-container>div:nth-child(2) .card-trait-tooltip {
-  top: calc(100% + 6px);
-  bottom: auto;
-}
-
-/* 手牌第 2 排 (第 3、4 張)：向上開展，覆蓋於前排卡牌上方，不觸及頂部 HUD */
-.hand-container>div:nth-child(3) .card-trait-tooltip,
-.hand-container>div:nth-child(4) .card-trait-tooltip {
-  bottom: calc(100% + 6px);
-  top: auto;
-}
-
-/* 手牌左側欄位：靠左展開 */
-.hand-container>div:nth-child(odd) .card-trait-tooltip {
-  left: 0;
-  right: auto;
-  transform: none;
-}
-
-/* 手牌右側欄位：靠右展開 */
-.hand-container>div:nth-child(even) .card-trait-tooltip {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
-/* 當手牌僅剩 3 張且第 3 張置中時，讓其 Tooltip 居中防超出邊界 */
-.hand-container>div:nth-child(3):last-child .card-trait-tooltip {
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-/* 當手牌僅剩 1 張且置中時，讓其 Tooltip 居中防超出邊界 */
-.hand-container>div:only-child .card-trait-tooltip {
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
 }
 
 /* 3. 手機版底部手牌列 (Mobile Hand Container) */
