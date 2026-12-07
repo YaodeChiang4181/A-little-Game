@@ -7,7 +7,7 @@ import { getAllCharacters } from '../registry/characters';
 export interface WalletState {
   gold: number;
   unlockedCharacterIds: string[];
-  activeDeck: Record<number, string>; // Lv.1~6 -> characterId
+  activeDeck: Record<number, string>; // Lv.1~4 -> characterId
   customAvatars: Record<string, string>; // characterId -> base64 dataUrl / image url
   history: { date: string; amount: number; reason: string }[];
 }
@@ -197,7 +197,7 @@ export function isCharacterUnlocked(characterId: string): boolean {
 }
 
 /**
- * 設定當前出征陣容的某個等級槽位 (Lv.1 ~ Lv.6)
+ * 設定當前出征陣容的某個等級槽位 (Lv.1 ~ Lv.4)
  */
 export function setActiveDeckSlot(level: number, characterId: string): void {
   const current = getWallet();

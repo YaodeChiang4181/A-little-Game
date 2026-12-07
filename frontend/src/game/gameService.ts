@@ -11,9 +11,14 @@ export function buildPlayerBattleDeck(): Card[] {
   const wallet = getWallet();
   const allChars = getAllCharacters();
   const deckIds = Object.values(wallet.activeDeck); // 取得 1~9 號槽位的角色 ID
-  const rawDeck = deckIds
+  let rawDeck = deckIds
     .map(id => allChars.find(c => c.id === id))
     .filter((c): c is Card => Boolean(c));
+
+  if (rawDeck.length < 9) {
+    const fallback = allChars.filter(c => !c.isShopExclusive && c.price === undefined).slice(0, 9);
+    rawDeck = [...rawDeck, ...fallback].slice(0, 9);
+  }
 
   const cloned = rawDeck.map((c, idx) => cloneCard(c, `player_${idx}`));
   return shuffleDeck(cloned);

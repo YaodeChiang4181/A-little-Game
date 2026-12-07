@@ -867,7 +867,7 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+              <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
                 {hand.map((card, idx) => (
                   <CardView
                     key={card.id}
@@ -1208,7 +1208,7 @@ export default function App() {
                   <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
                     敵方當前手牌 ({enemyHandCount} 張):
                   </div>
-                  <div className="hand-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                  <div className="hand-grid" style={{ gridTemplateColumns: '4, minmax(0, 1fr)', gap: '6px' }}>
                     {Array.from({ length: enemyHandCount }).map((_, i) => (
                       <div
                         key={i}
