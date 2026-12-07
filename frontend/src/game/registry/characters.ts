@@ -2,9 +2,9 @@ import { Card } from '../types';
 
 /**
  * =========================================================================
- * 15 張標準三路博弈牌組 (15-Card Tactical Parity Deck)
+ * 9 張標準三路博弈牌組 (9-Card Tactical Parity Deck)
  * 嚴格契合規格書：
- * - 牌組規模：15 張
+ * - 牌組規模：9 張
  * - base_level: 1 ~ 4
  * - 特性角集中於 1~2 級；3~4 級為穩健高戰力白板
  * =========================================================================
@@ -12,7 +12,7 @@ import { Card } from '../types';
 
 export const STANDARD_CARDS: Card[] = [
   // -----------------------------------------------------------------------
-  // LV.1 梯隊 (共 4 張：2 特性角 + 2 純白板)
+  // LV.1 梯隊 (共 3 張：2 特性角 + 1 純白板)
   // -----------------------------------------------------------------------
   {
     id: 'scout_rogue',
@@ -23,6 +23,7 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/rogue.gif' },
     themeColor: '#10b981',
     lore: '游弋於戰場兩翼的盜賊，善於藉助側翼地形發動奇襲',
+    isShopExclusive: true,
     trait: {
       id: 'scout_flank',
       name: '側翼突襲',
@@ -101,7 +102,7 @@ export const STANDARD_CARDS: Card[] = [
   },
 
   // -----------------------------------------------------------------------
-  // LV.2 梯隊 (共 4 張：2 特性角 + 2 純白板)
+  // LV.2 梯隊 (共 3 張：2 特性角 + 1 純白板)
   // -----------------------------------------------------------------------
   {
     id: 'knight_guardian',
@@ -140,6 +141,7 @@ export const STANDARD_CARDS: Card[] = [
     avatar: { type: 'image', src: '/avatars/Assassin.gif' },
     themeColor: '#8f5d07ff',
     lore: '看起來不起眼的樣子讓他在各個戰場自由遊走，只在關鍵時刻做決定性的攻擊',
+    isShopExclusive: true,
     trait: {
       id: 'assassin_core',
       name: '中路刺殺',
@@ -180,7 +182,7 @@ export const STANDARD_CARDS: Card[] = [
   },
 
   // -----------------------------------------------------------------------
-  // LV.3 梯隊 (共 4 張：4 純白板)
+  // LV.3 梯隊 (共 2 張：2 純白板)
   // -----------------------------------------------------------------------
   {
     id: 'rook_bastion',
@@ -192,13 +194,14 @@ export const STANDARD_CARDS: Card[] = [
     themeColor: '#949095ff',
     lore: '巍峨屹立的要塞，裡面有點陰冷潮濕，但總在那裏提供讓人安心的保護'
   },
-  
+
   {
     id: 'catapult_siege',
     name: '歐克族人',
     base_level: 3,
     level: 3,
     has_trait: false,
+    isShopExclusive: true,
     avatar: { type: 'unicode', src: '/avatars/Ork.gif' },
     themeColor: '#2b7b10ff',
     lore: '具備巨大化技能的重型戰士，雖然看起來很粗魯，但每次問他問題只會說「呵呵」。'
@@ -211,7 +214,8 @@ export const STANDARD_CARDS: Card[] = [
     has_trait: false,
     avatar: { type: 'image', src: '/avatars/Monk.gif' },
     themeColor: '#f88f52ff',
-    lore: '執掌肅清戒律的得道高僧，就連走路都會不經意地顯露深厚功力'
+    lore: '執掌肅清戒律的得道高僧，就連走路都會不經意地顯露深厚功力',
+    isShopExclusive: true
   },
   {
     id: 'alchemist_transmute',
@@ -225,7 +229,7 @@ export const STANDARD_CARDS: Card[] = [
   },
 
   // -----------------------------------------------------------------------
-  // LV.4 梯隊 (共 3 張：3 純白板高階王牌)
+  // LV.4 梯隊 (共 1 張：1 純白板高階王牌)
   // -----------------------------------------------------------------------
   {
     id: 'bishop_archon',
@@ -245,7 +249,8 @@ export const STANDARD_CARDS: Card[] = [
     has_trait: false,
     avatar: { type: 'image', src: '/avatars/Queen.gif' },
     themeColor: '#ec407a',
-    lore: '軍功赫赫的戰場總指揮，擁有高深莫測的統治力，性情也是陰晴不定。'
+    lore: '軍功赫赫的戰場總指揮，擁有高深莫測的統治力，性情也是陰晴不定。',
+    isShopExclusive: true
   },
   {
     id: 'king_emperor',
@@ -255,7 +260,8 @@ export const STANDARD_CARDS: Card[] = [
     has_trait: false,
     avatar: { type: 'image', src: '/avatars/Obsidian Emperor.gif' },
     themeColor: '#ffa726',
-    lore: '王國最高統率君主，從沒有人見過脫下王袍的樣子，傳聞是他一人打下王國八成的領地。'
+    lore: '王國最高統率君主，從沒有人見過脫下王袍的樣子，傳聞是他一人打下王國八成的領地。',
+    isShopExclusive: true
   }
 ];
 
@@ -276,7 +282,7 @@ export function cloneCard(card: Card, suffix?: string): Card {
 }
 
 /**
- * 建立一副全新的 15 張標準戰術牌組 (洗牌後回傳)
+ * 建立一副全新的 9 張標準戰術牌組 (洗牌後回傳)
  */
 export function createStandardDeck(owner: 'player' | 'enemy' = 'player'): Card[] {
   const deck = STANDARD_CARDS.map((c, idx) => cloneCard(c, `${owner}_${idx}`));

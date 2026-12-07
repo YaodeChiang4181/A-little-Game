@@ -50,7 +50,7 @@ export function simulateSingleGame(
   const rng = fixedSeed !== undefined ? new PseudoRandom(fixedSeed) : null;
   const getRandom = () => (rng ? rng.next() : Math.random());
 
-  // 1. 初始化 15 張牌庫並洗牌
+  // 1. 初始化 9 張牌庫並洗牌
   let deckA = customDeckA ? [...customDeckA] : createStandardDeck('player');
   let deckB = customDeckB ? [...customDeckB] : createStandardDeck('enemy');
 

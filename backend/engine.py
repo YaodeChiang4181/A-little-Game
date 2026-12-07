@@ -1,4 +1,4 @@
-"""Rules engine for the README's 3-lane, 15-card parity game."""
+"""Rules engine for the README's 3-lane, 9-card parity game."""
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional

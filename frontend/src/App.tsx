@@ -548,7 +548,7 @@ export default function App() {
       text: "1. 擊殺勝利：任一方生命歸零立即獲勝！\n2. 回合上限：打滿 5 回合生命較高者獲勝。\n3. 平局仲裁：HP 相同比「第 5 回合總積分」；仍相同比「5 回合累積總積分」；全同則平局！",
       graphic: (
         <div style={{ padding: '8px', border: '1px dashed #fbbf24', background: '#090d16', fontSize: '12px', color: '#fbbf24', textAlign: 'center' }}>
-          [ 5 回合定勝負 · 3 點生命 · 15 張循環牌庫 ]
+          [ 5 回合定勝負 · 3 點生命 · 9 張循環牌庫 ]
         </div>
       )
     }

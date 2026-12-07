@@ -59,7 +59,7 @@ export const CompendiumModal: React.FC<CompendiumModalProps> = ({ onClose }) => 
         {tab === 'characters' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
-              * 15 張對稱牌庫：LV.1~2 具備戰術特性，LV.3~4 為高戰力白板。每回合發 3 張必全出。
+              * 9 張對稱牌庫：LV.1~2 具備戰術特性，LV.3~4 為高戰力白板。每回合發 3 張必全出。
             </div>
             {characters.map(char => (
               <div

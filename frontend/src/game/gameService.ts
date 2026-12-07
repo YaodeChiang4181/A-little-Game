@@ -10,7 +10,7 @@ import { drawUniqueFlankTerrains } from './registry/terrains';
 export function buildPlayerBattleDeck(): Card[] {
   const wallet = getWallet();
   const allChars = getAllCharacters();
-  const deckIds = Object.values(wallet.activeDeck); // 取得 1~15 號槽位的角色 ID
+  const deckIds = Object.values(wallet.activeDeck); // 取得 1~9 號槽位的角色 ID
   const rawDeck = deckIds
     .map(id => allChars.find(c => c.id === id))
     .filter((c): c is Card => Boolean(c));
@@ -18,11 +18,11 @@ export function buildPlayerBattleDeck(): Card[] {
   const cloned = rawDeck.map((c, idx) => cloneCard(c, `player_${idx}`));
   return shuffleDeck(cloned);
 }
-// 1. 建立敵方標準 15 張牌庫（排除商城限定角色）
+// 1. 建立敵方標準 9 張牌庫（排除商城限定角色）
 export function buildEnemyBattleDeck(): Card[] {
   const rawDeck = getAllCharacters()
     .filter(c => !c.isShopExclusive && c.price === undefined)
-    .slice(0, 15);
+    .slice(0, 9);
 
   const cloned = rawDeck.map((c, idx) => cloneCard(c, `enemy_${idx}`));
   return shuffleDeck(cloned);
@@ -97,7 +97,7 @@ export interface GameSession {
 }
 
 /**
- * 啟動新對局：雙方各自配置 15 張牌庫，每回合抽滿 4 張；牌庫不足時循環洗牌。
+ * 啟動新對局：雙方各自配置 9 張牌庫，每回合抽滿 4 張；牌庫不足時循環洗牌。
  */
 export function initGameSession(playerHp: number = 3, enemyHp: number = 3): GameSession {
   const fullPlayerDeck = buildPlayerBattleDeck();

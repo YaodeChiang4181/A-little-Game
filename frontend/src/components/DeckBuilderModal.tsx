@@ -44,9 +44,9 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
   // 當前等級的所有候選角色
   const availableCandidates = getCharactersByLevel(selectedLevel);
   const [selectedSlot, setSelectedSlot] = useState<number>(1);
-  const slotNumbers = Array.from({ length: 15 }, (_, i) => i + 1);
+  const slotNumbers = Array.from({ length: 9 }, (_, i) => i + 1);
 
-  // 取得目前出征陣容的 15 個角色
+  // 取得目前出征陣容的 9 個角色
   const activeDeckSlots = slotNumbers.map(slot => {
     const charId = wallet.activeDeck[slot];
     const found = ALL_CHARACTERS.find(c => c.id === charId);
@@ -134,12 +134,12 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
           </button>
         </div>
 
-        {/* 核心區：左側 15 槽位預覽 + 右側階級候選選擇 */}
+        {/* 核心區：左側 9 槽位預覽 + 右側階級候選選擇 */}
         <div className="deck-builder-body">
-          {/* 左側 / 行動版頂部：當前出征陣容 (15 牌固定梯隊) */}
+          {/* 左側 / 行動版頂部：當前出征陣容 (9 牌固定梯隊) */}
           <div className="deck-builder-left-roster">
             <div style={{ fontSize: '12px', color: '#ffcc00', fontWeight: 'bold', marginBottom: '2px' }}>
-              [ 當前出征軍備 (15 牌) ]
+              [ 當前出征軍備 (9 牌) ]
             </div>
 
             <div className="deck-roster-grid">
@@ -186,7 +186,7 @@ export const DeckBuilderModal: React.FC<DeckBuilderModalProps> = ({
                 setSelectedSlot(1);
               }}
             >
-              [ 重設為 15 經典角色 ]
+              [ 重設為 9 經典角色 ]
             </button>
           </div>
 

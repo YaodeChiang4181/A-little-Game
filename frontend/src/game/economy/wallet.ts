@@ -16,8 +16,8 @@ export type PlayerWallet = WalletState;
 
 const WALLET_STORAGE_KEY = 'parity_wallet_v1';
 
-// 依照「一等4張、兩等4張、三等4張、四等3張」自動建立預設 15 張不重複標準卡組
-function buildDefault15Deck(): Record<number, string> {
+// 依照「一等3張、兩等3張、三等2張、四等1張」自動建立預設 9 張不重複標準卡組
+function buildDefault9Deck(): Record<number, string> {
   const allChars = getAllCharacters();
   const starterChars = getAllCharacters().filter(
     c => !c.isShopExclusive && c.price === undefined
@@ -26,10 +26,10 @@ function buildDefault15Deck(): Record<number, string> {
     starterChars.filter(c => (c.base_level ?? c.level ?? 1) === lv);
 
   const orderedChars = [
-    ...byLevel(1).slice(0, 4), // 槽位 1~4：LV.1（4張）
-    ...byLevel(2).slice(0, 4), // 槽位 5~8：LV.2（4張）
-    ...byLevel(3).slice(0, 4), // 槽位 9~12：LV.3（4張）
-    ...byLevel(4).slice(0, 3), // 槽位 13~15：LV.4（3張）
+    ...byLevel(1).slice(0, 3), // 槽位 1~3：LV.1（3張）
+    ...byLevel(2).slice(0, 3), // 槽位 4~6：LV.2（3張）
+    ...byLevel(3).slice(0, 2), // 槽位 7~8：LV.3（2張）
+    ...byLevel(4).slice(0, 1), // 槽位 9：LV.4（1張）
   ];
 
   const deck: Record<number, string> = {};
@@ -39,28 +39,28 @@ function buildDefault15Deck(): Record<number, string> {
   return deck;
 }
 
-//  LV.1 槽位（例如 4 張）
+//  LV.1 槽位（例如 3 張）
 // 1: 'cyclops_a',  列陣步兵
 // 3: 'scout_rogue',    暗影盜賊
 // 4: 'Pink_Alien',    // 外星來客
 // 5: 'infantry_a', // 先鋒步兵
-// LV.2 槽位（例如 4 張）
+// LV.2 槽位（例如 3 張）
 // 6: 'rapper_music_b', // 饒舌小子
 // 7: 'knight_guardian',   // 重裝鐵士
 // 8: 'duelist_assassin',  // 核心刺客
 // 9: 'infantry_b', // 輕飄遊騎
-// LV.3 槽位（例如 4 張）
+// LV.3 槽位（例如 2 張）
 // 10: 'rook_bastion', //堅石主塔
 // 11: 'alchemist_transmute', // 煉金術士
 // 12: 'bishop_inquisitor', // 聖輝秘僧
 // 13: 'catapult_siege', // 歐克族人
-// LV.4 槽位（例如 3 張）
+// LV.4 槽位（例如 1 張）
 // 14: 'bishop_archon', // 光輝大主教
 // 15: 'queen_command', // 王國女統領
 // 16: 'king_emperor', // 黑曜帝王
 
-// 預設經典 15 角色配置
-const DEFAULT_ACTIVE_DECK: Record<number, string> = buildDefault15Deck();
+// 預設經典 9 角色配置
+const DEFAULT_ACTIVE_DECK: Record<number, string> = buildDefault9Deck();
 function getStarterIds(): string[] {
   return getAllCharacters()
     .filter(c => !c.isShopExclusive && c.price === undefined)
@@ -212,7 +212,7 @@ export function setActiveDeckSlot(level: number, characterId: string): void {
 }
 
 /**
- * 重設出征陣容為經典 15 角色
+ * 重設出征陣容為經典 9 角色
  */
 export function resetActiveDeckToDefault(): void {
   const current = getWallet();

@@ -139,7 +139,7 @@ function estimateOpponentLevelDistribution(publicPlayerDiscardPile: Card[]): Map
     counts.set(level, (counts.get(level) ?? 0) + 1);
   }
 
-  // The pile persists across reshuffles. Use only its newest 15 cards as a
+  // The pile persists across reshuffles. Use only its newest 9 cards as a
   // rough current-cycle sample so old cycles do not drive counts below zero.
   const recentDiscards = publicPlayerDiscardPile.slice(-STANDARD_CARDS.length);
   for (const card of recentDiscards) {

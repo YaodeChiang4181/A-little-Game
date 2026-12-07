@@ -9,7 +9,7 @@ class TestTacticalParityEngine(unittest.TestCase):
         self.enemy_hand = [CARD_CATALOG[i] for i in (1, 5, 9)]
 
     def test_standard_deck_and_deployment_validation(self):
-        self.assertEqual(len(CARD_CATALOG), 15)
+        self.assertEqual(len(CARD_CATALOG), 9)
         self.assertEqual(sorted(card["level"] for card in CARD_CATALOG), [1] * 4 + [2] * 4 + [3] * 4 + [4] * 3)
         validate_deployment([card["id"] for card in self.player_hand], self.player_hand)
         with self.assertRaises(InvalidDeploymentError):
