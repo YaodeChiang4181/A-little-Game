@@ -1466,6 +1466,8 @@ export default function App() {
                   [ 系統與音訊設定 ]
                 </button>
                 <button
+                  className="btn"
+                  style={{ padding: '10px', fontSize: '13px' }}
                   onClick={() => {
                     soundManager.playSfx('click');
                     setShowMenu(false); // 請對照上方 [戰術百科圖鑑] 關閉選單的 state 名稱
