@@ -166,6 +166,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               const isOwned = wallet.unlockedCharacterIds.includes(char.id);
               const price = getCharPrice(char);
               const canAfford = wallet.gold >= price;
+              
 
               return (
                 <div

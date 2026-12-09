@@ -316,7 +316,7 @@ export function getAllCharacters(): Card[] {
 }
 
 export function getShopCharacters(): Card[] {
-  return [...SHOP_CHARACTERS];
+  return ALL_CHARACTERS.filter((c) => c.isShopExclusive === true);
 }
 
 export function getCharactersByLevel(level: number): Card[] {
