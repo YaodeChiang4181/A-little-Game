@@ -616,16 +616,44 @@ export default function App() {
 
   return (
     <div className="game-wrapper">
-      {/* 電腦版頂部圖鑑按鈕 */}
-      <button
-        className="compendium-btn desktop-only"
-        onClick={() => {
-          soundManager.playSfx('click');
-          setShowCompendium(true);
+
+      {/* 電腦版頂部左側導覽按鈕（圖鑑 + 設定） */}
+      <div
+        className="desktop-only"
+        style={{
+          position: 'fixed',
+          top: '16px',
+          left: '16px',
+          display: 'flex',
+          gap: '10px',
+          alignItems: 'center',
+          zIndex: 50,
         }}
       >
-        [ 圖鑑 ]
-      </button>
+        <button
+          className="compendium-btn"
+          style={{ position: 'static' }}
+          onClick={() => {
+            soundManager.playSfx('click');
+            setShowCompendium(true);
+          }}
+        >
+          [ 圖鑑 ]
+        </button>
+        {gameState === 'idle' && (
+          <button
+            className="settings-btn"
+            style={{ position: 'static' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowSettings(true);
+            }}
+            title="開啟系統設定"
+          >
+            [ 設定 ]
+          </button>
+        )}
+      </div>
 
       {/* 電腦版右上角導覽控制區 */}
       <div className="desktop-top-right-nav desktop-only">
@@ -659,18 +687,6 @@ export default function App() {
         >
           [ 戰績 ]
         </button>
-
-        {gameState === 'idle' && (
-          <button
-            className="settings-btn"
-            onClick={() => {
-              soundManager.playSfx('click');
-              setShowSettings(true);
-            }}
-          >
-            [ 設定 ]
-          </button>
-        )}
 
         {gameState === 'playing' && !showTutorial && !showMenu && (
           <button
