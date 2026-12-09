@@ -230,6 +230,11 @@ export default function App() {
     setResolveStep(-1);
     setEarnedGold(null);
     setGameState('playing');
+    if (!localStorage.getItem('parity_tutorial_seen_v1')) {
+      localStorage.setItem('parity_tutorial_seen_v1', 'true');
+      setTutorialStep(0);
+      setShowTutorial(true);
+    }
   };
 
   /**
@@ -801,19 +806,17 @@ export default function App() {
           <h1 className="title">[ Best Strategy ]</h1>
           <div className="subtitle">3-LANE CARD GAME</div>
 
-          <div className="mode-selection-grid">
-            <button
-              className="mode-btn mode-tutorial"
-              onClick={() => {
-                soundManager.playSfx('click');
-                setTutorialStep(0);
-                setShowTutorial(true);
-              }}
-            >
-              <span className="mode-btn-title">[ 新手指南 ]</span>
-              <span className="mode-btn-desc">三路規則與博弈教學</span>
-            </button>
-
+          <div
+            className="mode-selection-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: '16px',
+              width: '100%',
+              maxWidth: '920px',
+              margin: '0 auto',
+            }}
+          >
             <button
               className="mode-btn mode-single"
               onClick={startNewGame}
@@ -1418,7 +1421,17 @@ export default function App() {
                     onClick={() => {
                       setShowTutorial(false);
                       setTutorialStep(0);
-                      startNewGame(); // ← 換成主選單「戰術對決」實際呼叫的啟動函式
+                      // 搜尋 const startNewGame = () => {
+                      const startNewGame = () => {
+                        // ...原本建立 session 與 setGameState('playing') 的程式碼...
+
+                        // 檢查是否為第一次遊玩，若是則自動跳出一次新手指南
+                        if (!localStorage.getItem('parity_tutorial_seen_v1')) {
+                          localStorage.setItem('parity_tutorial_seen_v1', 'true');
+                          setTutorialStep(0);
+                          setShowTutorial(true);
+                        }
+                      };
                     }}
                   >
                     開始戰鬥
@@ -1451,6 +1464,16 @@ export default function App() {
                   }}
                 >
                   [ 系統與音訊設定 ]
+                </button>
+                <button
+                  onClick={() => {
+                    soundManager.playSfx('click');
+                    setShowMenu(false); // 請對照上方 [戰術百科圖鑑] 關閉選單的 state 名稱
+                    setTutorialStep(0);
+                    setShowTutorial(true);
+                  }}
+                >
+                  [ 新手規則指南 ]
                 </button>
                 <button
                   className="btn"
