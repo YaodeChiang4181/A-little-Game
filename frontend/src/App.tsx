@@ -642,12 +642,20 @@ export default function App() {
         </div>
 
         <button
-          className="settings-btn"
           onClick={() => {
             soundManager.playSfx('click');
             setShowMatchHistory(true);
           }}
-          title="查看個人戰績歷史紀錄"
+          style={{
+            padding: '8px 14px',
+            background: 'rgba(15, 23, 42, 0.9)',
+            border: '2px solid #38bdf8',
+            color: '#38bdf8',
+            fontFamily: 'inherit',
+            fontWeight: 'bold',
+            cursor: 'pointer',
+            boxShadow: '0 0 8px rgba(56, 189, 248, 0.25)',
+          }}
         >
           [ 戰績 ]
         </button>

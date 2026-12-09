@@ -41,8 +41,20 @@ export const MatchHistoryModal: React.FC<MatchHistoryModalProps> = ({ onClose })
                                 清空紀錄
                             </button>
                         )}
-                        <button onClick={onClose} style={{ padding: '4px 10px', cursor: 'pointer' }}>關閉</button>
-                    </div>
+                        <button
+                            onClick={onClose}
+                            style={{
+                                padding: '4px 12px',
+                                background: '#1e293b',
+                                color: '#38bdf8',
+                                border: '1px solid #38bdf8',
+                                fontFamily: 'inherit',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            [ 關閉 ]
+                        </button>                    </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '14px', padding: '10px', background: '#1e293b', border: '1px solid #334155', textAlign: 'center', fontSize: '12px' }}>
