@@ -15,6 +15,8 @@ import { soundManager } from './game/soundManager';
 import { createTowerRun, TowerRunState, getTowerHighScore } from './game/towerEngine';
 import { ShopModal } from './components/ShopModal';
 import { DeckBuilderModal } from './components/DeckBuilderModal';
+import { MatchHistoryModal } from './components/MatchHistoryModal';
+import { saveMatchRecord } from './game/economy/matchHistory';
 import { getWallet, subscribeWallet, addGold, PlayerWallet } from './game/economy/wallet';
 
 const STANCE_LABELS: Record<StanceType, string> = {
@@ -28,6 +30,34 @@ export default function App() {
   const [session, setSession] = useState<GameSession | null>(null);
   const [towerState, setTowerState] = useState<TowerRunState | null>(null);
   const [highScore, setHighScore] = useState<number>(0);
+  const [showDiscardModal, setShowDiscardModal] = useState(false);
+  const [showMatchHistory, setShowMatchHistory] = useState(false);
+
+  // 對戰結束時自動寫入個人戰績歷史（透過 session.gameId 自動去重）
+  useEffect(() => {
+    if (gameState === 'game_over' && session) {
+      const result =
+        session.playerHp > session.enemyHp
+          ? 'WIN'
+          : session.playerHp < session.enemyHp
+            ? 'LOSS'
+            : 'DRAW';
+
+      saveMatchRecord({
+        id: session.gameId,
+        playedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+        mode: 'STANDARD',
+        result,
+        playerHp: session.playerHp,
+        enemyHp: session.enemyHp,
+        rounds: session.roundNumber,
+        deckNames: session.playerDeckPool.map(
+          (c) => `${c.name}(LV.${c.base_level ?? c.level})`
+        ),
+      });
+    }
+  }, [gameState, session]);
+
 
   // 雲端連機狀態
   const [showOnlineLobby, setShowOnlineLobby] = useState(false);
@@ -611,6 +641,17 @@ export default function App() {
           <span>{wallet.gold.toLocaleString()} G</span>
         </div>
 
+        <button
+          className="settings-btn"
+          onClick={() => {
+            soundManager.playSfx('click');
+            setShowMatchHistory(true);
+          }}
+          title="查看個人戰績歷史紀錄"
+        >
+          [ 戰績 ]
+        </button>
+
         {gameState === 'idle' && (
           <button
             className="settings-btn"
@@ -650,6 +691,17 @@ export default function App() {
             }}
           >
             [ 圖鑑 ]
+          </button>
+
+          <button
+            className="settings-btn"
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMatchHistory(true);
+            }}
+            title="查看個人戰績歷史紀錄"
+          >
+            [ 戰績 ]
           </button>
 
           {gameState === 'idle' ? (
@@ -878,8 +930,8 @@ export default function App() {
                   />
                 ))}
               </div>
-              <div style={{ marginTop: '8px', padding: '6px', border: '1px dashed #64748b', background: 'rgba(2,6,23,.75)', minHeight: '62px' }}>
-                <div style={{ color: '#fbbf24', fontSize: '10px', marginBottom: '4px' }}>公開棄牌區 · 我方 {(session?.playerDiscardPile.length ?? 0) + (playerDiscard ? 1 : 0)} / 敵方 {(session?.enemyDiscardPile.length ?? 0) + (pendingResult?.enemyDiscard ? 1 : 0)}</div>
+              <div onClick={() => setShowDiscardModal(true)} style={{ marginTop: '8px', padding: '6px', border: '1px dashed #64748b', background: 'rgba(2,6,23,.75)', minHeight: '62px' }}>
+                <div style={{ cursor: 'pointer', color: '#fbbf24', fontSize: '10px', marginBottom: '4px' }}>點擊檢視逐回合明細 {(session?.playerDiscardPile.length ?? 0) + (playerDiscard ? 1 : 0)} / 敵方 {(session?.enemyDiscardPile.length ?? 0) + (pendingResult?.enemyDiscard ? 1 : 0)}</div>
                 {playerDiscard && <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}><CardView character={playerDiscard} color="white" isDiscarding /> <span style={{ color: '#cbd5e1', fontSize: '10px' }}>本回合我方：{playerDiscard.name}</span></div>}
                 {pendingResult?.enemyDiscard && <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' }}><CardView character={pendingResult.enemyDiscard} color="black" isDiscarding /> <span style={{ color: '#cbd5e1', fontSize: '10px' }}>本回合敵方：{pendingResult.enemyDiscard.name}</span></div>}
                 {!playerDiscard && (session?.playerDiscardPile.length || session?.enemyDiscardPile.length) ? (
@@ -1414,6 +1466,47 @@ export default function App() {
       {/* ========================================================================= */}
       {/* 6. 其他模態彈窗 (圖鑑、設定、商城、軍備、雲端大廳)                           */}
       {/* ========================================================================= */}
+      {showDiscardModal && session && (
+        <div
+          onClick={() => setShowDiscardModal(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(2, 6, 23, 0.85)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: '520px', maxHeight: '80vh', overflowY: 'auto',
+              background: '#0f172a', border: '2px solid #fbbf24', padding: '16px', color: '#f8fafc'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <span style={{ color: '#fbbf24', fontWeight: 'bold', fontSize: '14px' }}>[ 逐回合公開棄牌明細 ]</span>
+              <button onClick={() => setShowDiscardModal(false)} style={{ padding: '4px 10px', cursor: 'pointer' }}>關閉</button>
+            </div>
+            {Math.max(session.playerDiscardPile.length, session.enemyDiscardPile.length) === 0 ? (
+              <div style={{ color: '#94a3b8', fontSize: '12px', textAlign: 'center', padding: '20px 0' }}>
+                目前尚無公開棄牌紀錄（中路 2 選 1 後未出戰的卡牌會顯示於此）。
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {Array.from({ length: Math.max(session.playerDiscardPile.length, session.enemyDiscardPile.length) }).map((_, idx) => {
+                  const pCard = session.playerDiscardPile[idx];
+                  const eCard = session.enemyDiscardPile[idx];
+                  return (
+                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 1fr', gap: '8px', alignItems: 'center', padding: '8px', background: '#1e293b', border: '1px solid #334155', fontSize: '12px' }}>
+                      <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>第 {idx + 1} 回合</span>
+                      <div>我方：{pCard ? `${pCard.name} (LV.${pCard.base_level ?? pCard.level})` : '無'}</div>
+                      <div>敵方：{eCard ? `${eCard.name} (LV.${eCard.base_level ?? eCard.level})` : '無'}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {showCompendium && <CompendiumModal onClose={() => setShowCompendium(false)} />}
       {
         showSettings && (
@@ -1464,6 +1557,9 @@ export default function App() {
           />
         )
       }
+      {showMatchHistory && (
+        <MatchHistoryModal onClose={() => setShowMatchHistory(false)} />
+      )}
     </div >
   );
 }
