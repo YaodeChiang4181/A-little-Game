@@ -258,13 +258,15 @@ body {
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
+    min-height: calc(100dvh - 56px) !important;
     position: relative !important;
     z-index: 10 !important;
     width: 100% !important;
-    min-height: auto !important;
-    padding: 24px 16px 48px !important;
+    min-height: calc(100vh - 64px) !important;
+    padding: 56px 20px 36px !important;
     box-sizing: border-box !important;
+    margin: 0 auto
   }
 
   .start-screen .title {
@@ -2469,12 +2471,14 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: calc(100vh - 80px);
+  justify-content: space-between;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-height: calc(100dvh - 56px);
   padding: 72px 20px 40px;
   text-align: center;
   width: 100%;
   max-width: 960px;
+  margin-top: 180px;
   margin: 0 auto;
 }
 
@@ -2512,6 +2516,7 @@ body {
   gap: 16px;
   width: 100%;
   max-width: 920px;
+  margin-top: 8px;
   margin: 0 auto;
 }
 

@@ -800,7 +800,21 @@ export default function App() {
         <div className="start-screen">
           <h1 className="title">[ Best Strategy ]</h1>
           <div className="subtitle">3-LANE CARD GAME</div>
-
+          {/* 中央主視覺插槽（未來可直接放入 <img /> 或 Canvas 動畫） */}
+          <div
+            className="hero-visual-slot"
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              minHeight: '180px',
+              margin: '16px 0',
+            }}
+          >
+            {/* 之後將主視覺圖片放在這裡即可，按鈕會自動維持在畫面下方 */}
+          </div>
           <div
             className="mode-selection-grid">
             <button
