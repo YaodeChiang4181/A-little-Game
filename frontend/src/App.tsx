@@ -710,9 +710,22 @@ export default function App() {
       </div>
 
       {/* 手機版頂部導覽列 */}
-      <header className="mobile-header-bar mobile-only">
+      <header
+        className="mobile-header-bar mobile-only"
+        style={{
+          display: 'flex',
+          flexDirection: 'row',
+          flexWrap: 'nowrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: '100%',
+          padding: '8px 10px',
+          boxSizing: 'border-box',
+          gap: '4px',
+        }}
+      >
         {/* 1. 左側：主選單顯示 [圖鑑] + [設定]；對戰局內只留 [圖鑑] */}
-        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0, width: 'auto' }}>
           <button
             className="mobile-btn"
             onClick={() => {
@@ -725,7 +738,7 @@ export default function App() {
           {gameState === 'idle' && (
             <button
               className="mobile-btn"
-              style={{ borderColor: '#00ffcc', color: '#00ffcc' }}
+              style={{ width: 'auto', whiteSpace: 'nowrap', padding: '5px 7px', fontSize: '11px', borderColor: '#00ffcc', color: '#00ffcc' }}
               onClick={() => {
                 soundManager.playSfx('click');
                 setShowSettings(true);
@@ -740,7 +753,7 @@ export default function App() {
         {gameState === 'idle' ? (
           <div
             className="gold-badge-chip"
-            style={{ padding: '4px 8px', fontSize: '11px' }}
+            style={{ width: 'auto', whiteSpace: 'nowrap', flexShrink: 0, padding: '5px 7px', fontSize: '11px' }}
             onClick={() => {
               soundManager.playSfx('click');
               setShowShop(true);
@@ -759,7 +772,7 @@ export default function App() {
         {gameState === 'idle' ? (
           <button
             className="mobile-btn"
-            style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+            style={{ width: 'auto', whiteSpace: 'nowrap', flexShrink: 0, padding: '5px 7px', fontSize: '11px', borderColor: '#38bdf8', color: '#38bdf8' }}
             onClick={() => {
               soundManager.playSfx('click');
               setShowMatchHistory(true);
