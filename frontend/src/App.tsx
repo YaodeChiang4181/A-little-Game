@@ -807,16 +807,7 @@ export default function App() {
           <div className="subtitle">3-LANE CARD GAME</div>
 
           <div
-            className="mode-selection-grid"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              gap: '16px',
-              width: '100%',
-              maxWidth: '920px',
-              margin: '0 auto',
-            }}
-          >
+            className="mode-selection-grid">
             <button
               className="mode-btn mode-single"
               onClick={startNewGame}
