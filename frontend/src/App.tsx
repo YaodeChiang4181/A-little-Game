@@ -711,7 +711,8 @@ export default function App() {
 
       {/* 手機版頂部導覽列 */}
       <header className="mobile-header-bar mobile-only">
-        <div className="mobile-nav-row">
+        {/* 1. 左側：主選單顯示 [圖鑑] + [設定]；對戰局內只留 [圖鑑] */}
+        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
           <button
             className="mobile-btn"
             onClick={() => {
@@ -721,44 +722,7 @@ export default function App() {
           >
             [ 圖鑑 ]
           </button>
-
-          <button
-            className="settings-btn"
-            onClick={() => {
-              soundManager.playSfx('click');
-              setShowMatchHistory(true);
-            }}
-            title="查看個人戰績歷史紀錄"
-          >
-            [ 戰績 ]
-          </button>
-
-          {gameState === 'idle' ? (
-            <div
-              className="gold-badge-chip"
-              style={{
-                position: 'static',
-                transform: 'none',
-                fontSize: '11px',
-                padding: '4px 10px',
-                fontFamily: 'var(--font-pixel)',
-                letterSpacing: '0.5px'
-              }}
-              onClick={() => {
-                soundManager.playSfx('click');
-                setShowShop(true);
-              }}
-            >
-              <PixelCoinIcon size={12} />
-              <span>{wallet.gold.toLocaleString()} G</span>
-            </div>
-          ) : (
-            <div style={{ fontSize: '11px', color: currentConstraint?.color || '#fbbf24', fontFamily: 'monospace', fontWeight: 'bold' }}>
-              [ 回合 {session?.roundNumber || 1} / 5 ]
-            </div>
-          )}
-
-          {gameState === 'idle' ? (
+          {gameState === 'idle' && (
             <button
               className="mobile-btn"
               style={{ borderColor: '#00ffcc', color: '#00ffcc' }}
@@ -769,32 +733,50 @@ export default function App() {
             >
               [ 設定 ]
             </button>
-          ) : (
-            <button
-              className="mobile-btn menu-btn"
-              onClick={() => {
-                soundManager.playSfx('click');
-                setShowMenu(true);
-              }}
-            >
-              [ 選單 ]
-            </button>
           )}
         </div>
 
-        {/* 手機版 HUD */}
-        {(gameState === 'playing' || gameState === 'game_over') && !showHistory && (
-          <div className="mobile-huds-row">
-            <div className="mobile-hud player">
-              <span style={{ fontSize: '10px' }}>玩家 [ ⚔ {displayPlayerAtk} ]</span>
-              <div className="hp-bar">{renderHearts(displayPlayerHp, 13)}</div>
-            </div>
-            <div className="mobile-hud-vs" style={{ fontSize: '11px' }}>VS</div>
-            <div className="mobile-hud enemy">
-              <span style={{ fontSize: '10px' }}>對手 [ ⚔ {displayEnemyAtk} ]</span>
-              <div className="hp-bar">{renderHearts(displayEnemyHp, 13)}</div>
-            </div>
+        {/* 2. 中間：主選單顯示金幣；對戰局內自動切換為 [ 回合 X / 5 ] */}
+        {gameState === 'idle' ? (
+          <div
+            className="gold-badge-chip"
+            style={{ padding: '4px 8px', fontSize: '11px' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowShop(true);
+            }}
+          >
+            <PixelCoinIcon size={12} />
+            <span>{wallet.gold.toLocaleString()} G</span>
           </div>
+        ) : (
+          <div style={{ fontSize: '11px', color: currentConstraint?.color || '#fbbf24', fontFamily: 'inherit', fontWeight: 'bold' }}>
+            [ 回合 {session?.roundNumber || 1} / 5 ]
+          </div>
+        )}
+
+        {/* 3. 右側：主選單顯示 [戰績]；對戰局內顯示 [選單]（戰況選單 MENU） */}
+        {gameState === 'idle' ? (
+          <button
+            className="mobile-btn"
+            style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMatchHistory(true);
+            }}
+          >
+            [ 戰績 ]
+          </button>
+        ) : (
+          <button
+            className="mobile-btn menu-btn"
+            onClick={() => {
+              soundManager.playSfx('click');
+              setShowMenu(true);
+            }}
+          >
+            [ 選單 ]
+          </button>
         )}
       </header>
 
